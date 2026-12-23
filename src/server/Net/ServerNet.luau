@@ -12,14 +12,14 @@ local Validate = require(Shared.Framework.Validate)
 local ServerNet = {}
 
 local definitions = Remotes.all()
-local events: { [string]: RemoteEvent } = {}
+local events: { [string]: any } = {}
 local handled: { [string]: boolean } = {}
 
 function ServerNet.setup()
 	local folder = Instance.new("Folder")
 	folder.Name = Remotes.FOLDER_NAME
-	for name in definitions do
-		local event = Instance.new("RemoteEvent")
+	for name, definition in definitions do
+		local event: any = Instance.new(if definition.unreliable then "UnreliableRemoteEvent" else "RemoteEvent")
 		event.Name = name
 		event.Parent = folder
 		events[name] = event

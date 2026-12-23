@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Loader = require(ReplicatedStorage.Shared.Framework.Loader)
+local Events = require(ReplicatedStorage.Shared.Framework.Events)
 local ServerNet = require(script.Parent.Net.ServerNet)
 
 ServerNet.setup()
@@ -22,7 +23,7 @@ for _, child in script.Parent.Services:GetChildren() do
 	end
 end
 
-for _, message in Loader.run(entries, { net = ServerNet }) do
+for _, message in Loader.run(entries, { net = ServerNet, events = Events.new() }) do
 	table.insert(loadErrors, message)
 end
 for _, message in loadErrors do

@@ -12,6 +12,7 @@ local Stores = require(script.Parent.Character.Stores)
 local UsernameService = {}
 
 local net: any
+local events: any
 local registry: any = nil
 local busy: { [Player]: boolean } = {}
 
@@ -43,11 +44,15 @@ local function handle(player: Player, action: () -> (string, string?))
 	end
 	if player.Parent then
 		net.send(player, "CharacterState", status, username or "")
+		if status == "ok" or status == "exists" then
+			events.fire("characterReady", player, username)
+		end
 	end
 end
 
 function UsernameService.Init(context: any)
 	net = context.net
+	events = context.events
 
 	net.on("RequestCharacter", function(player: Player)
 		handle(player, function()

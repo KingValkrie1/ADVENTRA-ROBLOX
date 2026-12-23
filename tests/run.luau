@@ -5,6 +5,10 @@ local RateLimiter = require("../src/shared/Framework/RateLimiter")
 local Validate = require("../src/shared/Framework/Validate")
 local Rules = require("../src/shared/Character/UsernameRules")
 local Registry = require("../src/server/Services/Character/UsernameRegistry")
+local MapConfig = require("../src/shared/World/MapConfig")
+local WorldRules = require("../src/shared/World/WorldRules")
+local Snapshot = require("../src/shared/World/Snapshot")
+local Sprites = require("../src/shared/World/Sprites")
 
 local passed = 0
 local function check(condition: boolean, label: string)
@@ -94,5 +98,41 @@ end
 check(not pcall(registry.register, 5, "Dewa"), "gagal saat pengesahan")
 profiles.UpdateAsync = original
 check(registry.register(5, "Eka") == "ok" and names.data.dewa == nil, "reservasi lama dilepas")
+
+-- Dunia 2D
+for y, row in MapConfig.rows do
+	check(#row == #MapConfig.rows[1], "lebar baris map sama " .. y)
+	check(MapConfig.solid[string.sub(row, 1, 1)] == true and MapConfig.solid[string.sub(row, -1)] == true, "pinggir map tertutup " .. y)
+end
+check(not WorldRules.blocked(MapConfig, MapConfig.spawn.x, MapConfig.spawn.y), "spawn bisa dilewati")
+local room = { rows = { "#####", "#...#", "#.#.#", "#####" }, solid = { ["#"] = true } }
+local x, y = WorldRules.step(room, 1.5, 1.5, 3, 0.1)
+check(math.abs(x - 1.9) < 1e-6 and y == 1.5, "gerak kanan sesuai kecepatan")
+x = WorldRules.step(room, 1.5, 1.5, 3, 10)
+check(x > 3.6 and x < 3.71, "berhenti di tembok kanan, tidak tembus")
+x = WorldRules.step(room, 1.5, 1.5, 2, 10)
+check(x >= 1.29 and x < 1.36, "tembok kiri")
+local _, down = WorldRules.step(room, 2.5, 1.5, 1, 10)
+check(down < 1.81, "tidak masuk blok tengah")
+check(WorldRules.blocked(room, -1, 1), "luar map tertutup")
+check(WorldRules.isDirection(0) and WorldRules.isDirection(4) and not WorldRules.isDirection(5) and not WorldRules.isDirection(1.5), "arah sah")
+check(WorldRules.directionFromOffset(1, 1, 14) == 0 and WorldRules.directionFromOffset(30, 5, 14) == 3 and WorldRules.directionFromOffset(-30, 5, 14) == 2 and WorldRules.directionFromOffset(0, -30, 14) == 4 and WorldRules.directionFromOffset(0, 30, 14) == 1, "joystick 4 arah")
+
+local decoded = Snapshot.decode(Snapshot.encode({ { id = 7, x = 12.5, y = 3.25, direction = 4, moving = true } }))
+check(#decoded == 1 and decoded[1].id == 7 and decoded[1].x == 12.5 and decoded[1].y == 3.25 and decoded[1].direction == 4 and decoded[1].moving, "snapshot bolak-balik")
+
+for direction = 1, 4 do
+	for _, frame in { "idle", "stepA", "stepB" } do
+		local rows = Sprites.rows(direction, frame)
+		check(#rows == Sprites.HEIGHT, `tinggi sprite {direction} {frame}`)
+		for _, row in rows do
+			check(#row == Sprites.WIDTH, `lebar sprite {direction} {frame}: {row}`)
+		end
+		for _, run in Sprites.runs(rows) do
+			check((Sprites.COLORS :: any)[run.color] ~= nil, "warna dikenal " .. run.color)
+		end
+	end
+end
+check(Sprites.pose(true, 0) == "stepA" and Sprites.pose(true, 0.26) == "stepB" and Sprites.pose(false, 0) == "idle", "animasi")
 
 print(`{passed} tes lulus`)

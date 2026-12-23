@@ -17,11 +17,19 @@
         "Client": {
           "$path": "src/client"
         }
+      },
+      "$properties": {
+        "DevTouchMovementMode": "Scriptable"
       }
     },
     "Players": {
       "$properties": {
         "CharacterAutoLoads": false
+      }
+    },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
       }
     }
   }

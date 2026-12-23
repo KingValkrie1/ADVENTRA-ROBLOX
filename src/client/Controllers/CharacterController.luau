@@ -16,6 +16,7 @@ local MESSAGES: { [string]: string } = {
 local CharacterController = {}
 
 local net: any
+local events: any
 
 local function make(className: string, parent: Instance, properties: { [string]: any }): any
 	local object = Instance.new(className)
@@ -28,11 +29,13 @@ end
 
 function CharacterController.Init(context: any)
 	net = context.net
+	events = context.events
 
 	local gui = make("ScreenGui", Players.LocalPlayer:WaitForChild("PlayerGui"), {
 		Name = "CharacterScreen",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
+		DisplayOrder = 10,
 	})
 	local background = make("Frame", gui, {
 		Size = UDim2.fromScale(1, 1),
@@ -71,9 +74,8 @@ function CharacterController.Init(context: any)
 
 	net.on("CharacterState", function(state: string, username: string)
 		if state == "ok" or state == "exists" then
-			input.Visible = false
-			button.Visible = false
-			status.Text = `Selamat datang, {username}! Dunia ADVENTRA sedang dibangun.`
+			gui.Enabled = false
+			events.fire("characterReady", username)
 		else
 			status.Text = MESSAGES[state] or MESSAGES.error
 		end

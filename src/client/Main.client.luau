@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Loader = require(Shared:WaitForChild("Framework"):WaitForChild("Loader"))
+local Events = require(Shared:WaitForChild("Framework"):WaitForChild("Events"))
 local ClientNet = require(script.Parent:WaitForChild("Net"):WaitForChild("ClientNet"))
 
 local entries = {}
@@ -19,6 +20,6 @@ for _, child in script.Parent:WaitForChild("Controllers"):GetChildren() do
 	end
 end
 
-for _, message in Loader.run(entries, { net = ClientNet }) do
+for _, message in Loader.run(entries, { net = ClientNet, events = Events.new() }) do
 	warn(`[ADVENTRA] {message}`)
 end

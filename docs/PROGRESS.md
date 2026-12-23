@@ -6,28 +6,34 @@ Repository kosong: tidak ada commit, branch, atau file. Tidak ada pekerjaan Lead
 ## Koreksi arah (2026-12-24)
 Game dipastikan **2D top-down**. Lantai dan spawn 3D dihapus dari project, karakter 3D bawaan dimatikan.
 
-## Sudah ada (v0.2.0)
-| Bagian | Dites otomatis | Dites di Roblox Studio |
-| --- | --- | --- |
-| Loader, RateLimiter, Validate | Ya | Belum |
-| Aturan dan reservasi username | Ya, dengan DataStore tiruan | Belum |
-| UsernameService, filter teks, DataStore asli | Hanya cek tipe | Belum |
-| Layar nama karakter (sementara) | Hanya cek tipe | Belum |
+## Sudah ada (v0.3.0, 2026-12-24)
+Pemilik menyetujui 2D top-down. Prototype: username, map 40x30, sprite pemain, gerak 4 arah, kamera, tabrakan, animasi idle dan jalan, joystick dan WASD, pemain lain terlihat.
 
-Total 29 tes lulus.
+| Jenis tes | Hasil |
+| --- | --- |
+| Modul murni (`tests/run.luau`) | Lulus |
+| Cek tipe (luau-lsp) | Bersih |
+| Simulasi tiruan Roblox (`tests/smoke`) | 12 cek lulus |
+| **Roblox Studio** | **Belum** |
+
+Tiruan tidak memeriksa tampilan, sentuhan asli, jaringan asli, atau DataStore asli.
 
 ## Belum ada
-Gerak, kamera, map, sprite (rancangan 2D masih usulan), combat, monster, EXP/level, class, skill, quest, item, equipment, NPC, dialog, inventory, HUD, dungeon, party, guild, trading, PvP, audio, dokumen cerita dan dunia.
+Combat, monster, EXP/level, class, skill, quest, item, equipment, NPC, dialog, inventory, HUD, dungeon, party, guild, trading, PvP, audio, simpan posisi, cerita dan dunia.
 
 ## Rencana berikutnya
-1. **Pemilik: tes v0.2.0 di Studio dan setujui/ubah rancangan 2D.**
-2. Prototype 2D: satu karakter kotak bergerak di map grid kecil, kamera mengikuti, divalidasi server.
-3. Sprite dan map (AI 3), cerita dan dunia.
-4. Combat dan monster (AI 2).
+1. **Pemilik: tes v0.3.0 di Studio.**
+2. Perbaiki temuan.
+3. API posisi dan entity untuk monster, lalu combat (AI 2); NPC dan map (AI 3).
 
-## Checklist tes v0.2.0
-- [ ] Muncul layar "Pilih nama karaktermu", tidak ada karakter 3D
-- [ ] Nama 2 huruf ditolak
-- [ ] Nama sah diterima, muncul "Selamat datang"
-- [ ] Output: `Server jalan, 2 service, 0 error`
-- [ ] Tidak ada teks merah dari ADVENTRA (peringatan kuning soal DataStore wajar)
+## Cara tes v0.3.0
+Buka `ADVENTRA.rbxlx`, `View > Output`, tekan Play.
+- [ ] Layar nama muncul; nama 2 huruf ditolak; nama sah diterima
+- [ ] Map dan karakter tampil, tidak ada karakter 3D
+- [ ] WASD dan panah: gerak 4 arah, animasi jalan, diam saat dilepas
+- [ ] Kamera mengikuti karakter
+- [ ] Tertahan pohon, air, tembok
+- [ ] Joystick bisa di-drag dengan mouse
+- [ ] `Test > Device` pilih HP Android: ukuran pas, joystick bisa dipakai
+- [ ] `Test > Clients and Servers`, 2 pemain: saling terlihat bergerak
+- [ ] Output: `Server jalan, 3 service, 0 error`, tanpa teks merah

@@ -6,9 +6,9 @@ local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 
 local ClientNet = {}
 
-local function get(name: string): RemoteEvent
+local function get(name: string): any
 	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
-	return folder:WaitForChild(name) :: RemoteEvent
+	return folder:WaitForChild(name)
 end
 
 function ClientNet.on(name: string, handler: (...any) -> ())

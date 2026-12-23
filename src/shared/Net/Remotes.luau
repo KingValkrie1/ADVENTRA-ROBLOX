@@ -7,6 +7,7 @@ export type Definition = {
 	args: { string }?, -- wajib untuk toServer
 	rate: number?,
 	burst: number?,
+	unreliable: boolean?, -- untuk data yang cepat basi, misalnya posisi
 }
 
 local Remotes = {}
