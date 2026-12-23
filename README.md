@@ -5,7 +5,7 @@
 **Status: v0.3.0, prototype jalan-jalan 2D. Belum dites di Roblox Studio.** Detail: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Cara mencoba di PC (warnet)
-1. Ambil file `ADVENTRA.rbxlx` (dikirim AI 1 di chat, atau build sendiri di bawah).
+1. Download [`release/ADVENTRA.rbxlx`](release/ADVENTRA.rbxlx) (buka filenya di GitHub, lalu tekan tombol download). AI 1 membuat ulang file ini setiap versi baru.
 2. Pasang/buka Roblox Studio, login.
 3. `File > Open from File` lalu pilih `ADVENTRA.rbxlx`.
 4. Buka `View > Output`, tekan **Play**, lalu buat nama karakter. Gerak: WASD/panah atau joystick (bisa diklik mouse).

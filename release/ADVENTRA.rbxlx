@@ -1,0 +1,1813 @@
+<roblox version="4">
+  <Item class="Players" referent="0">
+    <Properties>
+      <string name="Name">Players</string>
+      <bool name="CharacterAutoLoads">false</bool>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="2">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="Folder" referent="3">
+        <Properties>
+          <string name="Name">Character</string>
+        </Properties>
+        <Item class="ModuleScript" referent="4">
+          <Properties>
+            <string name="Name">UsernameRules</string>
+            <string name="Source"><![CDATA[--!strict
+-- Aturan bentuk username. Dipakai server (penentu) dan client (pesan cepat).
+
+local UsernameRules = {}
+
+UsernameRules.MIN = 3
+UsernameRules.MAX = 16
+
+-- Hanya huruf A-Z, angka, dan garis bawah.
+function UsernameRules.isValid(name: string): boolean
+	return #name >= UsernameRules.MIN and #name <= UsernameRules.MAX and string.match(name, "^[A-Za-z0-9_]+$") ~= nil
+end
+
+-- Kunci DataStore: huruf kecil, supaya "Aria" dan "ARIA" dianggap sama.
+function UsernameRules.key(name: string): string
+	return string.lower(name)
+end
+
+return UsernameRules
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Folder" referent="5">
+        <Properties>
+          <string name="Name">Config</string>
+        </Properties>
+        <Item class="ModuleScript" referent="6">
+          <Properties>
+            <string name="Name">GameConfig</string>
+            <string name="Source"><![CDATA[--!strict
+-- Konfigurasi umum. Angka/teks yang bisa diubah ada di sini, bukan di logika.
+return table.freeze({
+	Name = "ADVENTRA",
+	Version = "0.3.0",
+})
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Folder" referent="7">
+        <Properties>
+          <string name="Name">Framework</string>
+        </Properties>
+        <Item class="ModuleScript" referent="8">
+          <Properties>
+            <string name="Name">Events</string>
+            <string name="Source"><![CDATA[--!strict
+-- Kabar antar-modul di sisi yang sama, tanpa saling require.
+
+local Events = {}
+
+function Events.new()
+	local listeners: { [string]: { (...any) -> () } } = {}
+	return {
+		on = function(name: string, listener: (...any) -> ())
+			listeners[name] = listeners[name] or {}
+			table.insert(listeners[name], listener)
+		end,
+		fire = function(name: string, ...: any)
+			for _, listener in listeners[name] or {} do
+				listener(...)
+			end
+		end,
+	}
+end
+
+return Events
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="9">
+          <Properties>
+            <string name="Name">Loader</string>
+            <string name="Source"><![CDATA[--!strict
+-- Menjalankan semua modul dalam dua tahap: Init (siapkan) lalu Start (jalan).
+-- Modul yang error tidak menghentikan modul lain.
+
+export type Module = {
+	Init: ((context: any) -> ())?,
+	Start: (() -> ())?,
+}
+
+export type Entry = { name: string, module: Module }
+
+local Loader = {}
+
+-- Mengembalikan daftar pesan error (kosong berarti semua berhasil).
+function Loader.run(entries: { Entry }, context: any): { string }
+	local errors: { string } = {}
+	local ready: { Entry } = {}
+
+	local sorted = table.clone(entries)
+	table.sort(sorted, function(a: Entry, b: Entry)
+		return a.name < b.name
+	end)
+
+	for _, entry in sorted do
+		local init = entry.module.Init
+		local ok, err = true, nil
+		if init then
+			ok, err = pcall(init, context)
+		end
+		if ok then
+			table.insert(ready, entry)
+		else
+			table.insert(errors, `{entry.name}.Init: {err}`)
+		end
+	end
+
+	-- Start dijalankan di thread terpisah supaya loop di satu modul tidak menahan yang lain.
+	for _, entry in ready do
+		local start = entry.module.Start
+		if start then
+			local thread = coroutine.create(start)
+			local ok, err = coroutine.resume(thread)
+			if not ok then
+				table.insert(errors, `{entry.name}.Start: {err}`)
+			end
+		end
+	end
+
+	return errors
+end
+
+return Loader
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="10">
+          <Properties>
+            <string name="Name">RateLimiter</string>
+            <string name="Source"><![CDATA[--!strict
+-- Token bucket: membatasi seberapa sering satu pemain boleh mengirim sebuah remote.
+
+local RateLimiter = {}
+
+export type Limiter = {
+	allow: (key: any, now: number) -> boolean,
+	forget: (key: any) -> (),
+}
+
+-- rate: token yang pulih per detik. burst: jumlah token maksimum.
+function RateLimiter.new(rate: number, burst: number): Limiter
+	local buckets: { [any]: { tokens: number, last: number } } = {}
+
+	return {
+		allow = function(key: any, now: number): boolean
+			local bucket = buckets[key]
+			if not bucket then
+				bucket = { tokens = burst, last = now }
+				buckets[key] = bucket
+			end
+			bucket.tokens = math.min(burst, bucket.tokens + (now - bucket.last) * rate)
+			bucket.last = now
+			if bucket.tokens < 1 then
+				return false
+			end
+			bucket.tokens -= 1
+			return true
+		end,
+		forget = function(key: any)
+			buckets[key] = nil
+		end,
+	}
+end
+
+return RateLimiter
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="11">
+          <Properties>
+            <string name="Name">Validate</string>
+            <string name="Source"><![CDATA[--!strict
+-- Memeriksa data kiriman client. Client tidak pernah dipercaya.
+
+local Validate = {}
+
+Validate.MAX_STRING = 200
+
+local function isValid(value: any, expected: string): boolean
+	if typeof(value) ~= expected then
+		return false
+	end
+	if expected == "number" then
+		-- tolak NaN dan tak hingga
+		return value == value and math.abs(value) ~= math.huge
+	end
+	if expected == "string" then
+		return #value <= Validate.MAX_STRING
+	end
+	-- table harus divalidasi khusus, jadi tidak diterima di sini
+	return expected ~= "table"
+end
+
+-- spec: daftar tipe argumen, contoh { "string", "number" }
+function Validate.args(spec: { string }, ...: any): boolean
+	if select("#", ...) ~= #spec then
+		return false
+	end
+	for index, expected in spec do
+		if not isValid((select(index, ...)), expected) then
+			return false
+		end
+	end
+	return true
+end
+
+return Validate
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Folder" referent="12">
+        <Properties>
+          <string name="Name">Net</string>
+        </Properties>
+        <Item class="Folder" referent="13">
+          <Properties>
+            <string name="Name">Definitions</string>
+          </Properties>
+          <Item class="ModuleScript" referent="14">
+            <Properties>
+              <string name="Name">Character</string>
+              <string name="Source"><![CDATA[--!strict
+return {
+	{ name = "RequestCharacter", direction = "toServer", args = {}, rate = 0.2, burst = 3 },
+	{ name = "RegisterUsername", direction = "toServer", args = { "string" }, rate = 0.2, burst = 3 },
+	-- status: "exists" | "ok" | "none" | "invalid" | "taken" | "filtered" | "error"; username ("" bila belum ada)
+	{ name = "CharacterState", direction = "toClient" },
+}
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="15">
+            <Properties>
+              <string name="Name">Core</string>
+              <string name="Source"><![CDATA[--!strict
+-- Daftar remote milik sistem inti. Tiap sistem punya file definisi sendiri di folder ini.
+return {
+	-- client -> server
+	{ name = "ClientReady", direction = "toServer", args = {}, rate = 1, burst = 3 },
+	-- server -> client
+	{ name = "Welcome", direction = "toClient" },
+}
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="16">
+            <Properties>
+              <string name="Name">World</string>
+              <string name="Source"><![CDATA[--!strict
+return {
+	-- arah: 0 diam, 1 bawah, 2 kiri, 3 kanan, 4 atas
+	{ name = "MoveInput", direction = "toServer", args = { "number" }, rate = 25, burst = 40 },
+	-- id, username, userId, x, y, arah
+	{ name = "EntityAdd", direction = "toClient" },
+	{ name = "EntityRemove", direction = "toClient" },
+	-- buffer, lihat World/Snapshot
+	{ name = "Snapshot", direction = "toClient", unreliable = true },
+}
+]]></string>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="ModuleScript" referent="17">
+          <Properties>
+            <string name="Name">Remotes</string>
+            <string name="Source"><![CDATA[--!strict
+-- Menggabungkan semua file di Definitions menjadi satu daftar.
+
+export type Definition = {
+	name: string,
+	direction: string, -- "toServer" atau "toClient"
+	args: { string }?, -- wajib untuk toServer
+	rate: number?,
+	burst: number?,
+	unreliable: boolean?, -- untuk data yang cepat basi, misalnya posisi
+}
+
+local Remotes = {}
+
+Remotes.FOLDER_NAME = "Remotes"
+
+function Remotes.all(): { [string]: Definition }
+	local result: { [string]: Definition } = {}
+	for _, child in script.Parent.Definitions:GetChildren() do
+		if child:IsA("ModuleScript") then
+			for _, definition in require(child) :: any do
+				assert(not result[definition.name], `Nama remote ganda: {definition.name}`)
+				result[definition.name] = definition
+			end
+		end
+	end
+	return result
+end
+
+return Remotes
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Folder" referent="18">
+        <Properties>
+          <string name="Name">World</string>
+        </Properties>
+        <Item class="ModuleScript" referent="19">
+          <Properties>
+            <string name="Name">MapConfig</string>
+            <string name="Source"><![CDATA[--!strict
+-- Data map (milik AI 3). Satu huruf = satu tile.
+-- . rumput   , jalan   T pohon   ~ air   # tembok batu
+export type MapData = {
+	spawn: { x: number, y: number },
+	solid: { [string]: boolean },
+	rows: { string },
+}
+
+local map: MapData = {
+	spawn = { x = 19.5, y = 14.5 },
+	solid = { T = true, ["~"] = true, ["#"] = true },
+	rows = {
+		"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+		"T...................,..................T",
+		"T...............T...,...T..............T",
+		"T.....T........TT...,......T...........T",
+		"T....T.....T.....T..,......~~~~~~~.....T",
+		"T.....T......T......,.....~~~~~~~~~.T..T",
+		"T............T......,.TT..~~~~~~~~~..T.T",
+		"T......T............,.....~~~~~~~~~....T",
+		"T....T..............,.....~~~~~~~~~....T",
+		"T........T..........,T....~~~~~~~~~....T",
+		"T......T.....T......,......~~~~~~~...T.T",
+		"T...................,.........T........T",
+		"T...................,............T.....T",
+		"T.............T.....,.......T..T....T..T",
+		"T...................,.........T......T.T",
+		"T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,T",
+		"T....T..............,..................T",
+		"T........T..........,......T...........T",
+		"T....T..............,..................T",
+		"T...................,..................T",
+		"T....###..###.......,....T.......T...T.T",
+		"T....#......#.......,...T.........T....T",
+		"T....#......#.......,T.....T...........T",
+		"T....#......#...T...,.....T............T",
+		"T....#......#.......,...........T......T",
+		"T....########.......,..................T",
+		"T...................,..................T",
+		"T...................,..................T",
+		"T...................,..................T",
+		"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+	},
+}
+
+return map
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="20">
+          <Properties>
+            <string name="Name">Snapshot</string>
+            <string name="Source"><![CDATA[--!strict
+-- Posisi semua entity dipadatkan ke buffer: 7 byte per entity.
+-- UnreliableRemoteEvent punya batas ukuran (sekitar 900 byte), jadi satu paket maksimal 120 entity.
+
+local Snapshot = {}
+
+Snapshot.MAX_PER_PACKET = 120
+local SIZE = 7
+
+export type Entity = { id: number, x: number, y: number, direction: number, moving: boolean }
+
+-- x dan y harus di bawah 256 tile.
+function Snapshot.encode(entities: { any }): buffer
+	local data = buffer.create(#entities * SIZE)
+	for index, entity: Entity in entities do
+		local at = (index - 1) * SIZE
+		buffer.writeu16(data, at, entity.id)
+		buffer.writeu16(data, at + 2, math.round(entity.x * 256))
+		buffer.writeu16(data, at + 4, math.round(entity.y * 256))
+		buffer.writeu8(data, at + 6, entity.direction + (if entity.moving then 8 else 0))
+	end
+	return data
+end
+
+function Snapshot.decode(data: buffer): { Entity }
+	local entities: { Entity } = {}
+	for at = 0, buffer.len(data) - SIZE, SIZE do
+		local flags = buffer.readu8(data, at + 6)
+		table.insert(entities, {
+			id = buffer.readu16(data, at),
+			x = buffer.readu16(data, at + 2) / 256,
+			y = buffer.readu16(data, at + 4) / 256,
+			direction = flags % 8,
+			moving = flags >= 8,
+		})
+	end
+	return entities
+end
+
+return Snapshot
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="21">
+          <Properties>
+            <string name="Name">Sprites</string>
+            <string name="Source"><![CDATA[--!strict
+-- Sprite pemain sementara (16x18 piksel) sebagai data, jadi tidak perlu upload gambar.
+-- AI 3 nantinya mengganti dengan sprite sheet.
+
+local Sprites = {}
+
+Sprites.WIDTH = 16
+Sprites.HEIGHT = 18
+
+Sprites.COLORS = {
+	o = { 38, 26, 40 },
+	h = { 120, 80, 170 },
+	H = { 82, 52, 128 },
+	l = { 172, 130, 220 },
+	s = { 255, 214, 170 },
+	b = { 52, 120, 168 },
+	B = { 34, 80, 122 },
+	y = { 248, 200, 72 },
+	r = { 168, 48, 64 },
+	n = { 128, 84, 52 },
+	e = { 60, 140, 170 },
+}
+
+local BODY = {
+	down = {
+		".....oooooo.....",
+		"...oohhhhhhoo...",
+		"..ohhllhhhhhho..",
+		"..ohlhhhhhhhho..",
+		".ohhhhhhhhhhhho.",
+		".ohhhshhhhshhho.",
+		".oHhssssssssHho.",
+		".oHssossssossHo.",
+		".oHssessssesHHo.",
+		"..ossssssssssoo.",
+		"...oossssssoo...",
+		"...obbyyyybbo...",
+		"..obobbyybbobo..",
+		"..osobbbbbboso..",
+		"...oonnyynnoo...",
+	},
+	up = {
+		".....oooooo.....",
+		"...oohhhhhhoo...",
+		"..ohhllhhhhhho..",
+		"..ohlhhhhhhhho..",
+		".ohhhhhhhhhhhho.",
+		".ohhhhhhhhhhhho.",
+		".oHhhhhhhhhhhHo.",
+		".oHhhhhhhhhhhHo.",
+		".oHHhhhhhhhhHHo.",
+		"..oHHhhhhhhHHo..",
+		"...oHHHHHHHHo...",
+		"...orrrrrrrro...",
+		"..oborrrrrrobo..",
+		"..osorrrrrroso..",
+		"...oorrrrrroo...",
+	},
+	left = {
+		".....oooooo.....",
+		"...oohhhhhhoo...",
+		"..ohllhhhhhhho..",
+		"..ohlhhhhhhhhho.",
+		".ohhhhhhhhhhhho.",
+		".ohhhshhhhhhhho.",
+		".ohssssshhhhhHo.",
+		".osossssshhhhHo.",
+		".osesssssHhhHHo.",
+		"..osssssssHHHo..",
+		"...oossssooo....",
+		"....obyybbrro...",
+		"....obbsobrrro..",
+		"....obbsobrrro..",
+		"....onnnnnorro..",
+	},
+}
+
+local LEGS = {
+	front = {
+		idle = { "....oBBooBBo....", "....onnoonno....", "....oooooooo...." },
+		stepA = { "....oBBooBBo....", "....onnoooo.....", "....oooo........" },
+		stepB = { "....oBBooBBo....", ".....oooonno....", "........oooo...." },
+	},
+	side = {
+		idle = { ".....oBBBBo.....", ".....onnnno.....", ".....oooooo....." },
+		stepA = { "....oBBooBBo....", "...onno..onno...", "...ooo....ooo..." },
+		stepB = { "......oBBo......", "......onno......", "......oooo......" },
+	},
+}
+
+export type Run = { x: number, y: number, length: number, color: string }
+
+-- direction: 1 bawah, 2 kiri, 3 kanan, 4 atas. frame: "idle" | "stepA" | "stepB".
+function Sprites.rows(direction: number, frame: string): { string }
+	local view = if direction == 4 then "up" elseif direction == 1 then "down" else "left"
+	local legs = if view == "left" then LEGS.side else LEGS.front
+	local rows = table.clone((BODY :: any)[view])
+	for _, row in (legs :: any)[frame] do
+		table.insert(rows, row)
+	end
+	if direction == 3 then
+		for index, row in rows do
+			rows[index] = string.reverse(row)
+		end
+	end
+	return rows
+end
+
+-- Piksel sewarna yang berjejer digabung, supaya jumlah objek di layar sedikit.
+function Sprites.runs(rows: { string }): { Run }
+	local runs: { Run } = {}
+	for y, row in rows do
+		local x = 1
+		while x <= #row do
+			local color = string.sub(row, x, x)
+			local finish = x
+			while string.sub(row, finish + 1, finish + 1) == color do
+				finish += 1
+			end
+			if color ~= "." then
+				table.insert(runs, { x = x - 1, y = y - 1, length = finish - x + 1, color = color })
+			end
+			x = finish + 1
+		end
+	end
+	return runs
+end
+
+-- Mengembalikan frame dan geseran vertikal (piksel sprite) untuk waktu tertentu.
+function Sprites.pose(moving: boolean, time: number): (string, number)
+	if moving then
+		local cycle = { "stepA", "idle", "stepB", "idle" }
+		return cycle[math.floor(time * 8) % 4 + 1], 0
+	end
+	return "idle", math.floor(time * 2) % 2
+end
+
+return Sprites
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="22">
+          <Properties>
+            <string name="Name">WorldRules</string>
+            <string name="Source"><![CDATA[--!strict
+-- Aturan gerak 2D. Dipakai server (penentu) dan client (prediksi). Satuan: tile, y ke bawah.
+
+local WorldRules = {}
+
+WorldRules.SPEED = 4 -- tile per detik
+WorldRules.TICK = 1 / 20 -- langkah simulasi server
+-- Kotak tabrakan di sekitar kaki karakter.
+local HALF_W = 0.3
+local HALF_H = 0.2
+
+export type Map = { rows: { string }, solid: { [string]: boolean } }
+
+-- Arah: 0 diam, 1 bawah, 2 kiri, 3 kanan, 4 atas.
+local VECTORS = {
+	[0] = { 0, 0 },
+	[1] = { 0, 1 },
+	[2] = { -1, 0 },
+	[3] = { 1, 0 },
+	[4] = { 0, -1 },
+}
+
+function WorldRules.isDirection(value: any): boolean
+	return type(value) == "number" and VECTORS[value] ~= nil
+end
+
+function WorldRules.tileAt(map: Map, tx: number, ty: number): string?
+	local row = map.rows[ty + 1]
+	if not row or tx < 0 or tx >= #row then
+		return nil
+	end
+	return string.sub(row, tx + 1, tx + 1)
+end
+
+function WorldRules.blocked(map: Map, x: number, y: number): boolean
+	for ty = math.floor(y - HALF_H), math.floor(y + HALF_H) do
+		for tx = math.floor(x - HALF_W), math.floor(x + HALF_W) do
+			local tile = WorldRules.tileAt(map, tx, ty)
+			if tile == nil or map.solid[tile] then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Menggerakkan posisi selama dt detik, berhenti di depan penghalang.
+function WorldRules.step(map: Map, x: number, y: number, direction: number, dt: number): (number, number)
+	local vector = VECTORS[direction]
+	local remaining = WorldRules.SPEED * dt
+	while remaining > 0 do
+		local distance = math.min(remaining, 0.05)
+		local nx, ny = x + vector[1] * distance, y + vector[2] * distance
+		if WorldRules.blocked(map, nx, ny) then
+			break
+		end
+		x, y = nx, ny
+		remaining -= distance
+	end
+	return x, y
+end
+
+-- Arah 4 penjuru dari geseran joystick.
+function WorldRules.directionFromOffset(dx: number, dy: number, deadZone: number): number
+	if dx * dx + dy * dy < deadZone * deadZone then
+		return 0
+	end
+	if math.abs(dx) > math.abs(dy) then
+		return if dx > 0 then 3 else 2
+	end
+	return if dy > 0 then 1 else 4
+end
+
+return WorldRules
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="23">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Folder" referent="24">
+      <Properties>
+        <string name="Name">Server</string>
+      </Properties>
+      <Item class="Script" referent="25">
+        <Properties>
+          <string name="Name">Main</string>
+          <token name="RunContext">0</token>
+          <string name="Source"><![CDATA[--!strict
+-- Titik masuk server. AI lain TIDAK perlu mengubah file ini:
+-- cukup tambahkan ModuleScript baru langsung di folder Services.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Loader = require(ReplicatedStorage.Shared.Framework.Loader)
+local Events = require(ReplicatedStorage.Shared.Framework.Events)
+local ServerNet = require(script.Parent.Net.ServerNet)
+
+ServerNet.setup()
+
+local entries = {}
+local loadErrors = {}
+for _, child in script.Parent.Services:GetChildren() do
+	if child:IsA("ModuleScript") then
+		local ok, result = pcall(require, child)
+		if ok then
+			table.insert(entries, { name = child.Name, module = result :: any })
+		else
+			table.insert(loadErrors, `{child.Name}: {result}`)
+		end
+	end
+end
+
+for _, message in Loader.run(entries, { net = ServerNet, events = Events.new() }) do
+	table.insert(loadErrors, message)
+end
+for _, message in loadErrors do
+	warn(`[ADVENTRA] {message}`)
+end
+
+print(`[ADVENTRA] Server jalan, {#entries} service, {#loadErrors} error`)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="Folder" referent="26">
+        <Properties>
+          <string name="Name">Net</string>
+        </Properties>
+        <Item class="ModuleScript" referent="27">
+          <Properties>
+            <string name="Name">ServerNet</string>
+            <string name="Source"><![CDATA[--!strict
+-- Satu-satunya pintu remote di server: membuat remote, membatasi, dan memvalidasi.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Remotes = require(Shared.Net.Remotes)
+local RateLimiter = require(Shared.Framework.RateLimiter)
+local Validate = require(Shared.Framework.Validate)
+
+local ServerNet = {}
+
+local definitions = Remotes.all()
+local events: { [string]: any } = {}
+local handled: { [string]: boolean } = {}
+
+function ServerNet.setup()
+	local folder = Instance.new("Folder")
+	folder.Name = Remotes.FOLDER_NAME
+	for name, definition in definitions do
+		local event: any = Instance.new(if definition.unreliable then "UnreliableRemoteEvent" else "RemoteEvent")
+		event.Name = name
+		event.Parent = folder
+		events[name] = event
+	end
+	folder.Parent = ReplicatedStorage
+end
+
+function ServerNet.on(name: string, handler: (player: Player, ...any) -> ())
+	local definition = definitions[name]
+	assert(definition and definition.direction == "toServer", `Bukan remote toServer: {name}`)
+	assert(not handled[name], `Handler ganda: {name}`)
+	handled[name] = true
+
+	local limiter = RateLimiter.new(definition.rate or 5, definition.burst or 10)
+	local spec = definition.args or {}
+
+	events[name].OnServerEvent:Connect(function(player: Player, ...: any)
+		if not limiter.allow(player, os.clock()) then
+			return
+		end
+		if not Validate.args(spec, ...) then
+			return
+		end
+		handler(player, ...)
+	end)
+
+	Players.PlayerRemoving:Connect(limiter.forget)
+end
+
+function ServerNet.send(player: Player, name: string, ...: any)
+	local definition = definitions[name]
+	assert(definition and definition.direction == "toClient", `Bukan remote toClient: {name}`)
+	events[name]:FireClient(player, ...)
+end
+
+return ServerNet
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Folder" referent="28">
+        <Properties>
+          <string name="Name">Services</string>
+        </Properties>
+        <Item class="Folder" referent="29">
+          <Properties>
+            <string name="Name">Character</string>
+          </Properties>
+          <Item class="ModuleScript" referent="30">
+            <Properties>
+              <string name="Name">Stores</string>
+              <string name="Source"><![CDATA[--!strict
+-- Membuka DataStore. Di Studio tanpa akses API, pakai memori sementara (TIDAK tersimpan).
+
+local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
+
+local Stores = {}
+
+local function memoryStore()
+	local data: { [string]: any } = {}
+	return {
+		GetAsync = function(_, key: string)
+			return data[key]
+		end,
+		UpdateAsync = function(_, key: string, transform: (any) -> any)
+			local value = transform(data[key])
+			if value ~= nil then
+				data[key] = value
+			end
+			return value
+		end,
+		RemoveAsync = function(_, key: string)
+			data[key] = nil
+		end,
+	}
+end
+
+-- Mengembalikan store nama, store profil, dan apakah data benar-benar tersimpan.
+function Stores.open(): (any, any, boolean)
+	local ok, names, profiles = pcall(function()
+		local nameStore = DataStoreService:GetDataStore("UsernameReservations_v1")
+		local profileStore = DataStoreService:GetDataStore("Characters_v1")
+		-- Panggilan percobaan: gagal kalau akses API belum aktif.
+		profileStore:GetAsync("0")
+		return nameStore, profileStore
+	end)
+	if ok then
+		return names, profiles, true
+	end
+	if RunService:IsStudio() then
+		warn("[ADVENTRA] DataStore tidak tersedia di Studio. Pakai memori sementara: username TIDAK tersimpan.")
+		return memoryStore(), memoryStore(), false
+	end
+	error(`DataStore gagal dibuka: {names}`)
+end
+
+return Stores
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="31">
+            <Properties>
+              <string name="Name">UsernameRegistry</string>
+              <string name="Source"><![CDATA[--!strict
+-- Logika reservasi username. Penyimpanan disuntikkan dari luar supaya bisa dites.
+
+export type Store = {
+	GetAsync: (self: any, key: string) -> any,
+	UpdateAsync: (self: any, key: string, transform: (any) -> any) -> any,
+	RemoveAsync: (self: any, key: string) -> any,
+}
+
+export type Rules = {
+	isValid: (name: string) -> boolean,
+	key: (name: string) -> string,
+}
+
+export type Status = "ok" | "exists" | "invalid" | "taken"
+
+local UsernameRegistry = {}
+
+-- names: kunci = username huruf kecil. profiles: kunci = UserId.
+-- Method bisa melempar error kalau DataStore gagal; pemanggil wajib pcall.
+function UsernameRegistry.new(names: Store, profiles: Store, rules: Rules)
+	local registry = {}
+
+	function registry.get(userId: number): string?
+		local profile = profiles:GetAsync(tostring(userId))
+		return profile and profile.username
+	end
+
+	local function release(userId: number, key: string)
+		local record = names:GetAsync(key)
+		if record and record.userId == userId then
+			names:RemoveAsync(key)
+		end
+	end
+
+	function registry.register(userId: number, name: string): (Status, string?)
+		if not rules.isValid(name) then
+			return "invalid", nil
+		end
+		local key = rules.key(name)
+		local id = tostring(userId)
+
+		local current = profiles:GetAsync(id)
+		if current and current.username then
+			return "exists", current.username
+		end
+
+		-- 1. Catat niat di profil, supaya reservasi yang menggantung bisa dilepas nanti.
+		local previous: string? = nil
+		profiles:UpdateAsync(id, function(profile)
+			if profile and profile.username then
+				return nil
+			end
+			previous = profile and profile.pending
+			return { pending = key }
+		end)
+
+		-- 2. Rebut nama secara atomik.
+		local mine = false
+		names:UpdateAsync(key, function(record)
+			if record and record.userId ~= userId then
+				mine = false
+				return nil
+			end
+			mine = true
+			return { userId = userId, display = name }
+		end)
+
+		if previous and previous ~= key then
+			release(userId, previous)
+		end
+		if not mine then
+			return "taken", nil
+		end
+
+		-- 3. Sahkan di profil. Username yang sudah ada tidak pernah ditimpa.
+		local final: string? = nil
+		profiles:UpdateAsync(id, function(profile)
+			if profile and profile.username then
+				final = profile.username
+				return nil
+			end
+			final = name
+			return { username = name }
+		end)
+
+		local saved = final :: string
+		if rules.key(saved) ~= key then
+			release(userId, key)
+			return "exists", saved
+		end
+		return "ok", saved
+	end
+
+	return registry
+end
+
+return UsernameRegistry
+]]></string>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="ModuleScript" referent="32">
+          <Properties>
+            <string name="Name">CoreService</string>
+            <string name="Source"><![CDATA[--!strict
+-- Handshake: bukti bahwa server dan client tersambung.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
+
+local CoreService = {}
+
+local net: any
+
+function CoreService.Init(context: any)
+	net = context.net
+	net.on("ClientReady", function(player: Player)
+		print(`[ADVENTRA] {player.Name} siap`)
+		net.send(player, "Welcome", GameConfig.Version)
+	end)
+end
+
+return CoreService
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="33">
+          <Properties>
+            <string name="Name">MovementService</string>
+            <string name="Source"><![CDATA[--!strict
+-- Server memegang posisi semua pemain. Client hanya mengirim arah.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local World = ReplicatedStorage.Shared.World
+local MapConfig = require(World.MapConfig)
+local WorldRules = require(World.WorldRules)
+local Snapshot = require(World.Snapshot)
+
+type State = { id: number, name: string, x: number, y: number, direction: number, input: number, moving: boolean }
+
+local MovementService = {}
+
+local net: any
+local states: { [Player]: State } = {}
+local nextId = 0
+
+local function sendEntity(to: Player, owner: Player, state: State)
+	net.send(to, "EntityAdd", state.id, state.name, owner.UserId, state.x, state.y, state.direction)
+end
+
+local function add(player: Player, username: string)
+	if states[player] then
+		return
+	end
+	nextId = nextId % 65535 + 1
+	local state: State = {
+		id = nextId,
+		name = username,
+		x = MapConfig.spawn.x,
+		y = MapConfig.spawn.y,
+		direction = 1,
+		input = 0,
+		moving = false,
+	}
+	states[player] = state
+	for other, otherState in states do
+		sendEntity(other, player, state)
+		if other ~= player then
+			sendEntity(player, other, otherState)
+		end
+	end
+end
+
+local function remove(player: Player)
+	local state = states[player]
+	if not state then
+		return
+	end
+	states[player] = nil
+	for other in states do
+		net.send(other, "EntityRemove", state.id)
+	end
+end
+
+local function tick()
+	local entities: { State } = {}
+	for _, state in states do
+		local x, y = WorldRules.step(MapConfig, state.x, state.y, state.input, WorldRules.TICK)
+		state.moving = x ~= state.x or y ~= state.y
+		state.x, state.y = x, y
+		if state.input ~= 0 then
+			state.direction = state.input
+		end
+		table.insert(entities, state)
+	end
+	for first = 1, #entities, Snapshot.MAX_PER_PACKET do
+		local last = math.min(first + Snapshot.MAX_PER_PACKET - 1, #entities)
+		local packet = Snapshot.encode(table.move(entities, first, last, 1, {}))
+		for player in states do
+			net.send(player, "Snapshot", packet)
+		end
+	end
+end
+
+function MovementService.Init(context: any)
+	net = context.net
+	context.events.on("characterReady", add)
+	net.on("MoveInput", function(player: Player, direction: number)
+		local state = states[player]
+		if state and WorldRules.isDirection(direction) then
+			state.input = direction
+		end
+	end)
+	Players.PlayerRemoving:Connect(remove)
+end
+
+function MovementService.Start()
+	local accumulator = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		accumulator = math.min(accumulator + dt, 0.25)
+		while accumulator >= WorldRules.TICK do
+			accumulator -= WorldRules.TICK
+			tick()
+		end
+	end)
+end
+
+return MovementService
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="34">
+          <Properties>
+            <string name="Name">UsernameService</string>
+            <string name="Source"><![CDATA[--!strict
+-- Character Username: server yang memutuskan, client hanya meminta.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
+
+local UsernameRules = require(ReplicatedStorage.Shared.Character.UsernameRules)
+local UsernameRegistry = require(script.Parent.Character.UsernameRegistry)
+local Stores = require(script.Parent.Character.Stores)
+
+local UsernameService = {}
+
+local net: any
+local events: any
+local registry: any = nil
+local busy: { [Player]: boolean } = {}
+
+local function getRegistry()
+	if not registry then
+		local names, profiles = Stores.open()
+		-- Bisa saja request lain sudah membuatnya selagi kita menunggu.
+		registry = registry or UsernameRegistry.new(names, profiles, UsernameRules)
+	end
+	return registry
+end
+
+-- Teks buatan pemain yang dilihat pemain lain wajib lolos filter Roblox.
+local function passesFilter(player: Player, name: string): boolean
+	local result = TextService:FilterStringAsync(name, player.UserId)
+	return result:GetNonChatStringForBroadcastAsync() == name
+end
+
+local function handle(player: Player, action: () -> (string, string?))
+	if busy[player] then
+		return
+	end
+	busy[player] = true
+	local ok, status, username = pcall(action)
+	busy[player] = nil
+	if not ok then
+		warn(`[ADVENTRA] Username {player.UserId}: {status}`)
+		status, username = "error", nil
+	end
+	if player.Parent then
+		net.send(player, "CharacterState", status, username or "")
+		if status == "ok" or status == "exists" then
+			events.fire("characterReady", player, username)
+		end
+	end
+end
+
+function UsernameService.Init(context: any)
+	net = context.net
+	events = context.events
+
+	net.on("RequestCharacter", function(player: Player)
+		handle(player, function()
+			local username = getRegistry().get(player.UserId)
+			return if username then "exists" else "none", username
+		end)
+	end)
+
+	net.on("RegisterUsername", function(player: Player, name: string)
+		handle(player, function()
+			if not UsernameRules.isValid(name) then
+				return "invalid", nil
+			end
+			local existing = getRegistry().get(player.UserId)
+			if existing then
+				return "exists", existing
+			end
+			if not passesFilter(player, name) then
+				return "filtered", nil
+			end
+			return getRegistry().register(player.UserId, name)
+		end)
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		busy[player] = nil
+	end)
+end
+
+return UsernameService
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterGui" referent="35">
+    <Properties>
+      <string name="Name">StarterGui</string>
+      <token name="ScreenOrientation">2</token>
+    </Properties>
+  </Item>
+  <Item class="StarterPlayer" referent="36">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+      <token name="DevTouchMovementMode">5</token>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="37">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="Folder" referent="38">
+        <Properties>
+          <string name="Name">Client</string>
+        </Properties>
+        <Item class="Folder" referent="39">
+          <Properties>
+            <string name="Name">Controllers</string>
+          </Properties>
+          <Item class="ModuleScript" referent="40">
+            <Properties>
+              <string name="Name">CharacterController</string>
+              <string name="Source"><![CDATA[--!strict
+-- Layar pembuatan karakter SEMENTARA. Tampilan final dikerjakan AI 3.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UsernameRules = require(ReplicatedStorage.Shared.Character.UsernameRules)
+
+local MESSAGES: { [string]: string } = {
+	none = "Pilih nama karaktermu",
+	invalid = "3-16 karakter: huruf, angka, atau _",
+	taken = "Nama sudah dipakai, pilih yang lain",
+	filtered = "Nama tidak diizinkan, pilih yang lain",
+	error = "Server bermasalah, coba lagi",
+}
+
+local CharacterController = {}
+
+local net: any
+local events: any
+
+local function make(className: string, parent: Instance, properties: { [string]: any }): any
+	local object = Instance.new(className)
+	for key, value in properties do
+		(object :: any)[key] = value
+	end
+	object.Parent = parent
+	return object
+end
+
+function CharacterController.Init(context: any)
+	net = context.net
+	events = context.events
+
+	local gui = make("ScreenGui", Players.LocalPlayer:WaitForChild("PlayerGui"), {
+		Name = "CharacterScreen",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		DisplayOrder = 10,
+	})
+	local background = make("Frame", gui, {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(24, 28, 40),
+	})
+
+	local function text(className: string, y: number, label: string): any
+		return make(className, background, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, y),
+			Size = UDim2.new(0.8, 0, 0, 48),
+			Text = label,
+			TextSize = 22,
+			TextWrapped = true,
+			Font = Enum.Font.Arcade,
+			TextColor3 = Color3.new(1, 1, 1),
+			BackgroundColor3 = Color3.fromRGB(55, 65, 95),
+		})
+	end
+
+	-- Posisi di bagian atas supaya tidak tertutup keyboard HP.
+	local status = text("TextLabel", 0.15, "Memuat...")
+	local input = text("TextBox", 0.28, "")
+	input.PlaceholderText = "Nama karakter"
+	input.ClearTextOnFocus = false
+	local button = text("TextButton", 0.41, "Buat Karakter")
+
+	button.Activated:Connect(function()
+		if UsernameRules.isValid(input.Text) then
+			status.Text = "Memeriksa..."
+			net.send("RegisterUsername", input.Text)
+		else
+			status.Text = MESSAGES.invalid
+		end
+	end)
+
+	net.on("CharacterState", function(state: string, username: string)
+		if state == "ok" or state == "exists" then
+			gui.Enabled = false
+			events.fire("characterReady", username)
+		else
+			status.Text = MESSAGES[state] or MESSAGES.error
+		end
+	end)
+end
+
+function CharacterController.Start()
+	net.send("RequestCharacter")
+end
+
+return CharacterController
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="41">
+            <Properties>
+              <string name="Name">CoreController</string>
+              <string name="Source"><![CDATA[--!strict
+local CoreController = {}
+
+local net: any
+
+function CoreController.Init(context: any)
+	net = context.net
+	net.on("Welcome", function(version: string)
+		print(`[ADVENTRA] Tersambung ke server, versi {version}`)
+	end)
+end
+
+function CoreController.Start()
+	net.send("ClientReady")
+end
+
+return CoreController
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="42">
+            <Properties>
+              <string name="Name">InputController</string>
+              <string name="Source"><![CDATA[--!strict
+-- Joystick 4 arah (HP/mouse) dan WASD/panah (PC). Mengabarkan "moveDirection".
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local WorldRules = require(ReplicatedStorage.Shared.World.WorldRules)
+
+local KEYS: { [any]: number } = {
+	[Enum.KeyCode.S] = 1,
+	[Enum.KeyCode.Down] = 1,
+	[Enum.KeyCode.A] = 2,
+	[Enum.KeyCode.Left] = 2,
+	[Enum.KeyCode.D] = 3,
+	[Enum.KeyCode.Right] = 3,
+	[Enum.KeyCode.W] = 4,
+	[Enum.KeyCode.Up] = 4,
+}
+
+local InputController = {}
+
+local events: any
+local held: { any } = {} -- tombol yang sedang ditekan; yang terakhir menang
+local touch: InputObject? = nil
+local stick = 0
+local current = 0
+
+local function update()
+	local last = held[#held]
+	local direction = if stick ~= 0 then stick elseif last then KEYS[last] else 0
+	if direction ~= current then
+		current = direction
+		events.fire("moveDirection", direction)
+	end
+end
+
+local function release(key: any)
+	local index = table.find(held, key)
+	if index then
+		table.remove(held, index)
+	end
+end
+
+local function circle(parent: Instance, size: number, transparency: number): Frame
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.fromOffset(size, size)
+	frame.BackgroundColor3 = Color3.new(1, 1, 1)
+	frame.BackgroundTransparency = transparency
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = frame
+	frame.Parent = parent
+	return frame
+end
+
+function InputController.Init(context: any)
+	events = context.events
+
+	-- Sengaja memakai inset bawaan, supaya koordinat sentuhan dan posisi GUI sama.
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Joystick"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 5
+	gui.Enabled = false
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	local pad = circle(gui, 130, 0.75)
+	pad.Position = UDim2.new(0, 100, 1, -90)
+	local knob = circle(pad, 52, 0.3)
+
+	local function drag(input: InputObject)
+		local center = pad.AbsolutePosition + pad.AbsoluteSize / 2
+		local dx, dy = input.Position.X - center.X, input.Position.Y - center.Y
+		stick = WorldRules.directionFromOffset(dx, dy, 14)
+		local scale = math.min(1, 40 / math.max(1, math.sqrt(dx * dx + dy * dy)))
+		knob.Position = UDim2.new(0.5, dx * scale, 0.5, dy * scale)
+		update()
+	end
+
+	local function letGo()
+		touch = nil
+		stick = 0
+		knob.Position = UDim2.fromScale(0.5, 0.5)
+		update()
+	end
+
+	pad.InputBegan:Connect(function(input: InputObject)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1 then
+			touch = input
+			drag(input)
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		if not touch then
+			return
+		end
+		local mouse = touch.UserInputType == Enum.UserInputType.MouseButton1
+		if input == touch or (mouse and input.UserInputType == Enum.UserInputType.MouseMovement) then
+			drag(input)
+		end
+	end)
+
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if not processed and KEYS[input.KeyCode] then
+			release(input.KeyCode)
+			table.insert(held, input.KeyCode)
+			update()
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if touch and (input == touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+			letGo()
+		elseif KEYS[input.KeyCode] then
+			release(input.KeyCode)
+			update()
+		end
+	end)
+
+	UserInputService.WindowFocusReleased:Connect(function()
+		table.clear(held)
+		letGo()
+	end)
+
+	context.events.on("characterReady", function()
+		gui.Enabled = true
+	end)
+end
+
+return InputController
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="43">
+            <Properties>
+              <string name="Name">WorldController</string>
+              <string name="Source"><![CDATA[--!strict
+-- Menggambar dunia 2D: tile, pemain, dan kamera.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local World = ReplicatedStorage.Shared.World
+local MapConfig = require(World.MapConfig)
+local WorldRules = require(World.WorldRules)
+local Snapshot = require(World.Snapshot)
+local Sprites = require(World.Sprites)
+
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+-- Warna dasar lalu kotak hiasan { x, y, lebar, tinggi, warna } dalam perenambelasan tile.
+local TILES: { [string]: { base: Color3, parts: { any } } } = {
+	["."] = { base = rgb(108, 168, 78), parts = { { 3, 4, 1, 2, rgb(88, 144, 64) }, { 11, 10, 1, 2, rgb(88, 144, 64) } } },
+	[","] = { base = rgb(196, 164, 112), parts = { { 4, 9, 2, 1, rgb(166, 136, 92) }, { 11, 3, 2, 1, rgb(166, 136, 92) } } },
+	["T"] = {
+		base = rgb(108, 168, 78),
+		parts = { { 6, 10, 4, 6, rgb(110, 76, 48) }, { 1, 2, 14, 9, rgb(48, 108, 58) }, { 4, 0, 8, 5, rgb(70, 136, 70) } },
+	},
+	["~"] = { base = rgb(64, 132, 200), parts = { { 2, 4, 5, 1, rgb(140, 196, 236) }, { 9, 11, 5, 1, rgb(140, 196, 236) } } },
+	["#"] = {
+		base = rgb(128, 128, 140),
+		parts = { { 0, 0, 16, 3, rgb(170, 170, 182) }, { 0, 9, 16, 1, rgb(90, 90, 102) }, { 7, 3, 1, 6, rgb(90, 90, 102) } },
+	},
+}
+local VOID = rgb(20, 24, 30)
+
+type Entity = {
+	x: number,
+	y: number,
+	targetX: number,
+	targetY: number,
+	direction: number,
+	moving: boolean,
+	mine: boolean,
+	frame: Frame,
+	poses: { [string]: Frame },
+	shown: Frame?,
+}
+
+local WorldController = {}
+
+local net: any
+local events: any
+local entities: { [number]: Entity } = {}
+local view: Frame
+local world: Frame
+local slots: { { frame: Frame, parts: { Frame } } } = {}
+local pixel = 3 -- ukuran satu piksel sprite di layar
+local tile = 48
+local columns, rows = 0, 0
+local originX, originY = math.huge, math.huge
+local input = 0
+local idleFor = 0
+
+local function box(parent: Instance, color: Color3?): Frame
+	local frame = Instance.new("Frame")
+	frame.BorderSizePixel = 0
+	if color then
+		frame.BackgroundColor3 = color
+	else
+		frame.BackgroundTransparency = 1
+	end
+	frame.Parent = parent
+	return frame
+end
+
+local function buildPose(entity: Entity, direction: number, frameName: string): Frame
+	local key = `{direction}{frameName}`
+	local pose = entity.poses[key]
+	if pose then
+		return pose
+	end
+	local holder = box(entity.frame, nil)
+	holder.Size = UDim2.fromScale(1, 1)
+	for _, run in Sprites.runs(Sprites.rows(direction, frameName)) do
+		local color = (Sprites.COLORS :: any)[run.color]
+		local part = box(holder, rgb(color[1], color[2], color[3]))
+		part.Position = UDim2.fromOffset(run.x * pixel, run.y * pixel)
+		part.Size = UDim2.fromOffset(run.length * pixel, pixel)
+	end
+	entity.poses[key] = holder
+	return holder
+end
+
+-- Ukuran mengikuti layar: kira-kira 10 tile pada sisi terpendek, piksel tetap bulat.
+local function layout()
+	local size = view.AbsoluteSize
+	pixel = math.max(1, math.floor(math.min(size.X, size.Y) / 160))
+	tile = 16 * pixel
+	columns = math.ceil(size.X / tile) + 2
+	rows = math.ceil(size.Y / tile) + 2
+
+	for _, slot in slots do
+		slot.frame:Destroy()
+	end
+	slots = {}
+	for _ = 1, columns * rows do
+		local frame = box(world, VOID)
+		frame.Size = UDim2.fromOffset(tile, tile)
+		local parts = {}
+		for index = 1, 3 do
+			parts[index] = box(frame, VOID)
+		end
+		table.insert(slots, { frame = frame, parts = parts })
+	end
+	originX, originY = math.huge, math.huge
+
+	for _, entity in entities do
+		for _, pose in entity.poses do
+			pose:Destroy()
+		end
+		entity.poses = {}
+		entity.shown = nil
+		entity.frame.Size = UDim2.fromOffset(Sprites.WIDTH * pixel, Sprites.HEIGHT * pixel)
+	end
+end
+
+-- Hanya tile yang terlihat yang ada; kotaknya dipakai ulang saat kamera bergerak.
+local function drawTiles(firstX: number, firstY: number)
+	originX, originY = firstX, firstY
+	for index, slot in slots do
+		local tx = firstX + (index - 1) % columns
+		local ty = firstY + (index - 1) // columns
+		local style = TILES[WorldRules.tileAt(MapConfig, tx, ty) or ""]
+		slot.frame.Position = UDim2.fromOffset(tx * tile, ty * tile)
+		slot.frame.BackgroundColor3 = if style then style.base else VOID
+		for number, part in slot.parts do
+			local shape = style and style.parts[number]
+			part.Visible = shape ~= nil
+			if shape then
+				part.Position = UDim2.fromOffset(shape[1] * pixel, shape[2] * pixel)
+				part.Size = UDim2.fromOffset(shape[3] * pixel, shape[4] * pixel)
+				part.BackgroundColor3 = shape[5]
+			end
+		end
+	end
+end
+
+local function render(dt: number)
+	local now = os.clock()
+	local blend = 1 - math.exp(-15 * dt)
+	local cameraX, cameraY = MapConfig.spawn.x, MapConfig.spawn.y
+	idleFor = if input == 0 then idleFor + dt else 0
+
+	for _, entity in entities do
+		if entity.mine then
+			-- Prediksi: langsung bergerak, lalu samakan dengan server.
+			local x, y = WorldRules.step(MapConfig, entity.x, entity.y, input, math.min(dt, 0.1))
+			entity.moving = x ~= entity.x or y ~= entity.y
+			entity.x, entity.y = x, y
+			if input ~= 0 then
+				entity.direction = input
+			end
+			local dx, dy = entity.targetX - x, entity.targetY - y
+			if dx * dx + dy * dy > 4 then
+				entity.x, entity.y = entity.targetX, entity.targetY
+			elseif idleFor > 0.4 then
+				entity.x += dx * blend
+				entity.y += dy * blend
+			end
+			cameraX, cameraY = entity.x, entity.y
+		else
+			entity.x += (entity.targetX - entity.x) * blend
+			entity.y += (entity.targetY - entity.y) * blend
+		end
+	end
+
+	local size = view.AbsoluteSize
+	local left = math.round(size.X / 2 - cameraX * tile)
+	local top = math.round(size.Y / 2 - cameraY * tile)
+	world.Position = UDim2.fromOffset(left, top)
+
+	local firstX, firstY = math.floor(-left / tile), math.floor(-top / tile)
+	if firstX ~= originX or firstY ~= originY then
+		drawTiles(firstX, firstY)
+	end
+
+	for _, entity in entities do
+		local frameName, bob = Sprites.pose(entity.moving, now)
+		local pose = buildPose(entity, entity.direction, frameName)
+		if entity.shown ~= pose then
+			if entity.shown then
+				entity.shown.Visible = false
+			end
+			pose.Visible = true
+			entity.shown = pose
+		end
+		pose.Position = UDim2.fromOffset(0, bob * pixel)
+		entity.frame.Position = UDim2.fromOffset(math.round(entity.x * tile), math.round(entity.y * tile))
+		entity.frame.ZIndex = 10 + math.floor(entity.y * 10)
+	end
+end
+
+local function addEntity(id: number, name: string, userId: number, x: number, y: number, direction: number)
+	if entities[id] then
+		entities[id].frame:Destroy()
+	end
+	local frame = box(world, nil)
+	frame.AnchorPoint = Vector2.new(0.5, 1)
+	frame.Size = UDim2.fromOffset(Sprites.WIDTH * pixel, Sprites.HEIGHT * pixel)
+
+	local label = Instance.new("TextLabel")
+	label.AnchorPoint = Vector2.new(0.5, 1)
+	label.Position = UDim2.fromScale(0.5, 0)
+	label.Size = UDim2.fromOffset(160, 18)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.Arcade
+	label.TextSize = 15
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0
+	label.Text = name
+	label.Parent = frame
+
+	entities[id] = {
+		x = x,
+		y = y,
+		targetX = x,
+		targetY = y,
+		direction = direction,
+		moving = false,
+		mine = userId == Players.LocalPlayer.UserId,
+		frame = frame,
+		poses = {},
+		shown = nil,
+	}
+end
+
+function WorldController.Init(context: any)
+	net = context.net
+	events = context.events
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "World"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	view = box(gui, VOID)
+	view.Size = UDim2.fromScale(1, 1)
+	view.ClipsDescendants = true
+	world = box(view, nil)
+
+	net.on("EntityAdd", addEntity)
+	net.on("EntityRemove", function(id: number)
+		local entity = entities[id]
+		if entity then
+			entity.frame:Destroy()
+			entities[id] = nil
+		end
+	end)
+	net.on("Snapshot", function(data: buffer)
+		for _, state in Snapshot.decode(data) do
+			local entity = entities[state.id]
+			if entity then
+				entity.targetX, entity.targetY = state.x, state.y
+				if not entity.mine then
+					entity.direction, entity.moving = state.direction, state.moving
+				end
+			end
+		end
+	end)
+
+	events.on("moveDirection", function(direction: number)
+		input = direction
+	end)
+end
+
+function WorldController.Start()
+	layout()
+	view:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	RunService.RenderStepped:Connect(render)
+
+	-- Kirim arah hanya saat berubah, maksimal sekitar 15 kali per detik.
+	local sent, elapsed = 0, 1
+	RunService.Heartbeat:Connect(function(dt: number)
+		elapsed += dt
+		if input ~= sent and elapsed >= 1 / 15 then
+			sent, elapsed = input, 0
+			net.send("MoveInput", input)
+		end
+	end)
+end
+
+return WorldController
+]]></string>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="LocalScript" referent="44">
+          <Properties>
+            <string name="Name">Main</string>
+            <string name="Source"><![CDATA[--!strict
+-- Titik masuk client. Tambahkan ModuleScript baru langsung di folder Controllers.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Loader = require(Shared:WaitForChild("Framework"):WaitForChild("Loader"))
+local Events = require(Shared:WaitForChild("Framework"):WaitForChild("Events"))
+local ClientNet = require(script.Parent:WaitForChild("Net"):WaitForChild("ClientNet"))
+
+local entries = {}
+for _, child in script.Parent:WaitForChild("Controllers"):GetChildren() do
+	if child:IsA("ModuleScript") then
+		local ok, result = pcall(require, child)
+		if ok then
+			table.insert(entries, { name = child.Name, module = result :: any })
+		else
+			warn(`[ADVENTRA] {child.Name}: {result}`)
+		end
+	end
+end
+
+for _, message in Loader.run(entries, { net = ClientNet, events = Events.new() }) do
+	warn(`[ADVENTRA] {message}`)
+end
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="Folder" referent="45">
+          <Properties>
+            <string name="Name">Net</string>
+          </Properties>
+          <Item class="ModuleScript" referent="46">
+            <Properties>
+              <string name="Name">ClientNet</string>
+              <string name="Source"><![CDATA[--!strict
+-- Pintu remote di client.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+
+local ClientNet = {}
+
+local function get(name: string): any
+	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
+	return folder:WaitForChild(name)
+end
+
+function ClientNet.on(name: string, handler: (...any) -> ())
+	get(name).OnClientEvent:Connect(handler)
+end
+
+function ClientNet.send(name: string, ...: any)
+	get(name):FireServer(...)
+end
+
+return ClientNet
+]]></string>
+            </Properties>
+          </Item>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+</roblox>
