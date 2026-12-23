@@ -4,9 +4,12 @@
 - Luau, baris pertama `--!strict`. File `.luau`, indent tab.
 - Nama modul `PascalCase`; server berakhiran `Service`, client `Controller`.
 - Angka balancing dan data (monster, item, quest) di `src/shared/Config`, bukan di logika.
+- Game 2D: jangan pakai `Humanoid`, fisika, atau kamera 3D untuk gameplay.
 - Jangan percaya nilai dari client (damage, EXP, gold, posisi target).
 - Mobile: hindari loop per-frame yang tidak perlu; gunakan event; batasi jumlah part.
 - Jangan menyebut fitur "selesai" sebelum dites di Studio.
+
+- Teks buatan pemain yang dilihat pemain lain wajib lewat filter `TextService`.
 
 ## Menambah sistem (contoh: Combat)
 1. `src/shared/Net/Definitions/Combat.luau`: daftar remote. Nama harus unik di seluruh proyek.

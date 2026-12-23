@@ -3,28 +3,31 @@
 ## Audit awal (2026-12-24)
 Repository kosong: tidak ada commit, branch, atau file. Tidak ada pekerjaan Lead Developer sebelumnya yang tersimpan di sini.
 
-## Sudah ada (v0.1.0)
+## Koreksi arah (2026-12-24)
+Game dipastikan **2D top-down**. Lantai dan spawn 3D dihapus dari project, karakter 3D bawaan dimatikan.
+
+## Sudah ada (v0.2.0)
 | Bagian | Dites otomatis | Dites di Roblox Studio |
 | --- | --- | --- |
-| Loader, RateLimiter, Validate | Ya (16 tes) | Belum |
-| Remote server/client, handshake | Hanya cek tipe | Belum |
-| Build file `.rbxlx` | Ya (berhasil dibuat) | Belum dibuka |
-| Lantai dan spawn tes | - | Belum |
+| Loader, RateLimiter, Validate | Ya | Belum |
+| Aturan dan reservasi username | Ya, dengan DataStore tiruan | Belum |
+| UsernameService, filter teks, DataStore asli | Hanya cek tipe | Belum |
+| Layar nama karakter (sementara) | Hanya cek tipe | Belum |
+
+Total 29 tes lulus.
 
 ## Belum ada
-Penyimpanan data, combat, monster, EXP/level, class, skill, quest, item, equipment, NPC, map asli, UI, dungeon, party, guild, trading, PvP, audio. Dokumen dunia dan cerita (Tahap 1) juga belum.
+Gerak, kamera, map, sprite (rancangan 2D masih usulan), combat, monster, EXP/level, class, skill, quest, item, equipment, NPC, dialog, inventory, HUD, dungeon, party, guild, trading, PvP, audio, dokumen cerita dan dunia.
 
 ## Rencana berikutnya
-1. **Pemilik proyek: tes v0.1.0 di Studio.**
-2. Tahap 1: dunia, cerita, gameplay loop (disetujui pemilik).
-3. Tahap 2: movement, kamera, sistem dasar.
-4. Tahap 3: combat, monster, EXP (AI 2), setelah Tahap 2 jalan. Penyimpanan data dibuat sebelum progres dibuat permanen.
+1. **Pemilik: tes v0.2.0 di Studio dan setujui/ubah rancangan 2D.**
+2. Prototype 2D: satu karakter kotak bergerak di map grid kecil, kamera mengikuti, divalidasi server.
+3. Sprite dan map (AI 3), cerita dan dunia.
+4. Combat dan monster (AI 2).
 
-AI 2 dan AI 3 belum perlu menulis kode sampai langkah 1 lulus.
-
-## Checklist tes v0.1.0
-- [ ] Karakter muncul di spawn dan bisa jalan serta lompat
-- [ ] Output: `[ADVENTRA] Server jalan, 1 service, 0 error`
-- [ ] Output: `[ADVENTRA] <nama> siap`
-- [ ] Output: `[ADVENTRA] Tersambung ke server, versi 0.1.0`
-- [ ] Tidak ada teks merah dari ADVENTRA
+## Checklist tes v0.2.0
+- [ ] Muncul layar "Pilih nama karaktermu", tidak ada karakter 3D
+- [ ] Nama 2 huruf ditolak
+- [ ] Nama sah diterima, muncul "Selamat datang"
+- [ ] Output: `Server jalan, 2 service, 0 error`
+- [ ] Tidak ada teks merah dari ADVENTRA (peringatan kuning soal DataStore wajar)
