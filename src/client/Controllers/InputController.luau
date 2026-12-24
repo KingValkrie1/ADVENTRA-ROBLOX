@@ -74,7 +74,7 @@ end
 
 local function arrow(parent: Instance, info: { icon: string, x: number, y: number }): Frame
 	local frame = plate(parent, UDim2.new(info.x / 3, 2, info.y / 3, 2), UDim2.new(1 / 3, -4, 1 / 3, -4), 0.25, 0.2)
-	Icons.draw(frame, info.icon, 3)
+	Icons.draw(frame, info.icon, 2)
 	return frame
 end
 

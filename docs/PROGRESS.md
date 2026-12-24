@@ -22,6 +22,8 @@ Tata letak HUD mengikuti referensi TWOM dari pemilik (ikon dan gambar buatan sen
 
 Gambar detail (`assets/atlas.png`) dan Pohon Induk serta kedai sudah dibuat. Belum tampil di game sebelum atlas diunggah dan ID-nya diisi.
 
+HUD dirombak dengan ikon 24x24 (`tools/ui_art.py`). Jumlah objek HUD sekitar 3.400 (statis); performa di HP asli belum diukur.
+
 ## Belum ada
 Combat, monster, EXP/level, class, skill, quest, item, equipment, NPC, dialog, inventory, HUD, dungeon, party, guild, trading, PvP, audio, simpan posisi, cerita dan dunia.
 

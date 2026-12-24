@@ -101,7 +101,7 @@ function HudController.Init(context: any)
 	drawPortrait(portrait)
 	local level = panel(gui, UDim2.fromOffset(16, 49), UDim2.fromOffset(36, 16), DARK, 0.5)
 	stroke(level, Color3.fromRGB(255, 208, 72), 1.5)
-	label(level, "1", 12)
+	label(level, "Lv --", 11)
 	local name = label(gui, "", 13, {
 		Position = UDim2.fromOffset(68, 50),
 		Size = UDim2.fromOffset(150, 16),
@@ -125,15 +125,15 @@ function HudController.Init(context: any)
 		end
 	end)
 
-	local function press(object: any, feature: string)
+	local function press(object: any, message: string)
 		object.Activated:Connect(function()
-			toast.Text = `{feature} belum tersedia`
+			toast.Text = message
 			toast.Visible = true
-			remaining = 1.5
+			remaining = 1.8
 		end)
 	end
 
-	local function touchArea(position: UDim2, size: UDim2, feature: string): any
+	local function touchArea(position: UDim2, size: UDim2, message: string): any
 		local object = make("TextButton", gui, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = position,
@@ -142,43 +142,50 @@ function HudController.Init(context: any)
 			Text = "",
 			AutoButtonColor = false,
 		})
-		press(object, feature)
+		press(object, message)
 		return object
 	end
 
-	-- Tombol bulat: cincin terang, isi bergradasi, ikon di tengah.
-	local function orb(position: UDim2, size: number, top: Color3, bottom: Color3, icon: string, feature: string)
-		local object = touchArea(position, UDim2.fromOffset(size, size), feature)
-		object.BackgroundColor3 = WHITE
-		object.BackgroundTransparency = 0.12
-		round(object, 0.5)
-		shade(object, top, bottom)
-		stroke(object, Color3.fromRGB(244, 236, 210), 3, 0.1)
-		Icons.draw(object, icon, math.floor(size * 0.66 / 12))
+	local function circle(parent: Instance, size: number, color: Color3, transparency: number): any
+		local frame = panel(parent, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(size, size), color, 0.5)
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.BackgroundTransparency = transparency
+		return frame
+	end
+
+	-- Tombol bulat berlapis: bayangan luar gelap, cincin emas, bagian dalam, lalu ikon.
+	local function orb(position: UDim2, size: number, icon: string, pixel: number, message: string)
+		local object = touchArea(position, UDim2.fromOffset(size, size), message)
+		local outer = circle(object, size, DARK, 0.25)
+		stroke(outer, Color3.fromRGB(255, 226, 140), 2)
+		local inner = circle(object, size - 8, WHITE, 0.15)
+		shade(inner, Color3.fromRGB(124, 150, 190), Color3.fromRGB(36, 44, 72))
+		stroke(inner, DARK, 2)
+		Icons.draw(object, icon, pixel)
 	end
 
 	-- Kanan atas: menu berupa ikon dengan nama di bawahnya.
 	local menus = { { "event", "Event" }, { "shop", "Shop" }, { "map", "Map" }, { "bag", "Inventory" }, { "menu", "Menu" } }
 	for index, menu in menus do
-		local x = -32 - (#menus - index) * 54
-		local object = touchArea(UDim2.new(1, x, 0, 26), UDim2.fromOffset(48, 48), menu[2])
-		Icons.draw(object, menu[1], 3).Position = UDim2.fromScale(0.5, 0.4)
-		label(object, menu[2], 11, { Position = UDim2.fromOffset(-6, 34), Size = UDim2.fromOffset(60, 14) })
+		local x = -34 - (#menus - index) * 58
+		local object = touchArea(UDim2.new(1, x, 0, 30), UDim2.fromOffset(52, 58), `{menu[2]} belum tersedia`)
+		Icons.draw(object, menu[1], 2).Position = UDim2.new(0.5, 0, 0, 24)
+		label(object, menu[2], 12, { Position = UDim2.fromOffset(-6, 46), Size = UDim2.fromOffset(64, 14) })
 	end
-	local chat = touchArea(UDim2.new(1, -30, 0, 78), UDim2.fromOffset(44, 44), "Chat")
-	Icons.draw(chat, "chat", 3)
+	local chat = touchArea(UDim2.new(1, -34, 0, 92), UDim2.fromOffset(48, 48), "Pakai tombol chat Roblox di bar atas")
+	Icons.draw(chat, "chat", 2)
 
-	-- Kanan bawah: serang di pojok, skill melingkar di sekitarnya.
-	orb(UDim2.new(1, -56, 1, -60), 84, Color3.fromRGB(150, 196, 214), Color3.fromRGB(56, 90, 120), "sword", "Serangan")
-	orb(UDim2.new(1, -134, 1, -36), 50, Color3.fromRGB(255, 176, 80), Color3.fromRGB(150, 36, 36), "fire", "Skill")
-	orb(UDim2.new(1, -137, 1, -91), 50, Color3.fromRGB(176, 232, 255), Color3.fromRGB(40, 80, 180), "ice", "Skill")
-	orb(UDim2.new(1, -104, 1, -137), 50, Color3.fromRGB(196, 150, 255), Color3.fromRGB(80, 40, 140), "bolt", "Skill")
-	orb(UDim2.new(1, -46, 1, -142), 46, Color3.fromRGB(150, 214, 150), Color3.fromRGB(40, 110, 80), "hand", "Ambil item")
+	-- Kanan bawah: serang di pojok, tiga skill dan ambil item melingkar (radius 112, jarak 30 derajat).
+	orb(UDim2.new(1, -58, 1, -64), 88, "sword", 3, "Serangan belum tersedia")
+	orb(UDim2.new(1, -170, 1, -44), 54, "fire", 2, "Skill belum tersedia")
+	orb(UDim2.new(1, -154, 1, -119), 54, "ice", 2, "Skill belum tersedia")
+	orb(UDim2.new(1, -111, 1, -165), 54, "bolt", 2, "Skill belum tersedia")
+	orb(UDim2.new(1, -46, 1, -176), 56, "hand", 2, "Ambil item belum tersedia")
 
 	-- Bawah: EXP.
 	local track = panel(gui, UDim2.new(0, 0, 1, -5), UDim2.new(1, 0, 0, 5), DARK, 0)
 	panel(track, UDim2.fromOffset(0, 1), UDim2.new(0, 0, 0, 3), Color3.fromRGB(248, 200, 72), 0)
-	label(gui, "EXP 0%", 11, { Position = UDim2.new(0, 190, 1, -22), Size = UDim2.fromOffset(80, 14) })
+	label(gui, "EXP --", 11, { Position = UDim2.new(0, 190, 1, -22), Size = UDim2.fromOffset(80, 14) })
 
 	context.events.on("characterReady", function(username: string)
 		name.Text = username
