@@ -10,6 +10,18 @@ local MapConfig = require(World.MapConfig)
 local WorldRules = require(World.WorldRules)
 local Snapshot = require(World.Snapshot)
 local Sprites = require(World.Sprites)
+local Atlas = require(World.Atlas)
+local AssetConfig = require(World.AssetConfig)
+
+local useAtlas = AssetConfig.atlas ~= ""
+local ART = if useAtlas then 24 else 16 -- piksel gambar per tile
+local CHARACTER = if useAtlas then Vector2.new(32, 40) else Vector2.new(Sprites.WIDTH, Sprites.HEIGHT)
+
+-- Objek yang digambar di atas tanah: huruf = nama gambar tanah di bawahnya.
+local OBJECTS: { [string]: string } = {
+	T = ".", b = ".", o = ".", F = ".",
+	P = "p", h = "p", m = "p", k = "p", n = "p", G = "p", X = "p",
+}
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -111,44 +123,53 @@ local TILES: { [string]: { base: Color3, parts: { any } } } = {
 			{ 0, 10, 16, 2, rgb(184, 132, 80) },
 		},
 	},
-	["1"] = {
-		base = rgb(74, 150, 220),
+	["G"] = {
+		base = rgb(201, 194, 174),
 		parts = {
-			{ 0, 0, 16, 4, rgb(142, 142, 156) },
-			{ 0, 0, 4, 16, rgb(142, 142, 156) },
-			{ 0, 0, 16, 2, rgb(182, 182, 196) },
-			{ 10, 10, 6, 6, rgb(216, 240, 255) },
-			{ 6, 8, 3, 1, rgb(156, 205, 242) },
+			{ 3, 0, 13, 16, rgb(138, 90, 52) },
+			{ 0, -20, 16, 22, rgb(46, 122, 52), 0.5 },
 		},
 	},
-	["2"] = {
-		base = rgb(74, 150, 220),
+	["X"] = {
+		base = rgb(201, 194, 174),
 		parts = {
-			{ 0, 0, 16, 4, rgb(142, 142, 156) },
-			{ 12, 0, 4, 16, rgb(142, 142, 156) },
-			{ 0, 0, 16, 2, rgb(182, 182, 196) },
-			{ 0, 10, 6, 6, rgb(216, 240, 255) },
-			{ 7, 8, 3, 1, rgb(156, 205, 242) },
+			{ 0, 0, 16, 16, rgb(138, 90, 52) },
 		},
 	},
-	["3"] = {
-		base = rgb(74, 150, 220),
+	["P"] = {
+		base = rgb(201, 194, 174),
 		parts = {
-			{ 0, 12, 16, 4, rgb(142, 142, 156) },
-			{ 0, 0, 4, 16, rgb(142, 142, 156) },
-			{ 0, 14, 16, 2, rgb(182, 182, 196) },
-			{ 10, 0, 6, 6, rgb(216, 240, 255) },
-			{ 6, 7, 3, 1, rgb(156, 205, 242) },
+			{ 7, 2, 2, 13, rgb(130, 86, 50) },
+			{ 4, 2, 8, 9, rgb(196, 56, 52) },
 		},
 	},
-	["4"] = {
-		base = rgb(74, 150, 220),
+	["h"] = {
+		base = rgb(201, 194, 174),
 		parts = {
-			{ 0, 12, 16, 4, rgb(142, 142, 156) },
-			{ 12, 0, 4, 16, rgb(142, 142, 156) },
-			{ 0, 14, 16, 2, rgb(182, 182, 196) },
-			{ 0, 0, 6, 6, rgb(216, 240, 255) },
-			{ 7, 7, 3, 1, rgb(156, 205, 242) },
+			{ 1, 4, 14, 3, rgb(176, 120, 70) },
+			{ 1, 8, 14, 3, rgb(202, 148, 90) },
+		},
+	},
+	["m"] = {
+		base = rgb(201, 194, 174),
+		parts = {
+			{ 2, 4, 12, 9, rgb(190, 134, 80), 0.5 },
+		},
+	},
+	["k"] = {
+		base = rgb(201, 194, 174),
+		parts = {
+			{ 3, 9, 10, 4, rgb(130, 82, 48) },
+			{ 5, 3, 6, 9, rgb(240, 110, 40), 0.5 },
+			{ 6, 6, 4, 5, rgb(255, 206, 70), 0.5 },
+		},
+	},
+	["n"] = {
+		base = rgb(201, 194, 174),
+		parts = {
+			{ 3, 3, 10, 8, rgb(190, 134, 80) },
+			{ 5, 11, 2, 4, rgb(110, 72, 46) },
+			{ 10, 11, 2, 4, rgb(110, 72, 46) },
 		},
 	},
 	["A"] = {
@@ -250,7 +271,7 @@ local events: any
 local entities: { [number]: Entity } = {}
 local view: Frame
 local world: Frame
-local slots: { { frame: Frame, parts: { Frame }, corners: { any } } } = {}
+local slots: { { frame: Frame, parts: { Frame }, corners: { any }, ground: any, object: any } } = {}
 local pixel = 3 -- ukuran satu piksel sprite di layar
 local tile = 48
 local columns, rows = 0, 0
@@ -270,11 +291,29 @@ local function box(parent: Instance, color: Color3?): Frame
 	return frame
 end
 
+local function sprite(parent: Instance, name: string): any
+	local image = Instance.new("ImageLabel")
+	image.BackgroundTransparency = 1
+	image.Image = AssetConfig.atlas
+	image.ResampleMode = Enum.ResamplerMode.Pixelated
+	local rect = Atlas[name]
+	image.ImageRectOffset = Vector2.new(rect[1], rect[2])
+	image.ImageRectSize = Vector2.new(rect[3], rect[4])
+	image.Parent = parent
+	return image
+end
+
 local function buildPose(entity: Entity, direction: number, frameName: string): Frame
 	local key = `{direction}{frameName}`
 	local pose = entity.poses[key]
 	if pose then
 		return pose
+	end
+	if useAtlas then
+		local image = sprite(entity.frame, `hero{direction}{frameName}`)
+		image.Size = UDim2.fromScale(1, 1)
+		entity.poses[key] = image
+		return image
 	end
 	local holder = box(entity.frame, nil)
 	holder.Size = UDim2.fromScale(1, 1)
@@ -291,25 +330,36 @@ end
 -- Ukuran mengikuti layar: kira-kira 7 tile pada sisi terpendek, piksel tetap bulat.
 local function layout()
 	local size = view.AbsoluteSize
-	pixel = math.max(1, math.floor(math.min(size.X, size.Y) / 112))
-	tile = 16 * pixel
+	pixel = math.max(1, math.floor(math.min(size.X, size.Y) / (if useAtlas then 160 else 112)))
+	tile = ART * pixel
 	columns = math.ceil(size.X / tile) + 2
-	rows = math.ceil(size.Y / tile) + 2
+	rows = math.ceil(size.Y / tile) + (if useAtlas then 6 else 2) -- objek tinggi di bawah layar
 
 	for _, slot in slots do
 		slot.frame:Destroy()
+		if slot.object then
+			slot.object:Destroy()
+		end
 	end
 	slots = {}
 	for _ = 1, columns * rows do
 		local frame = box(world, VOID)
 		frame.Size = UDim2.fromOffset(tile, tile)
-		local parts, corners = {}, {}
-		for index = 1, 7 do
-			parts[index] = box(frame, VOID)
-			corners[index] = Instance.new("UICorner")
-			corners[index].Parent = parts[index]
+		local parts, corners, ground, object = {}, {}, nil, nil
+		if useAtlas then
+			ground = sprite(frame, ".")
+			ground.Size = UDim2.fromScale(1, 1)
+			-- Objek berada di lapisan dunia supaya bisa diurutkan dengan pemain.
+			object = sprite(world, "T")
+			object.AnchorPoint = Vector2.new(0.5, 1)
+		else
+			for index = 1, 8 do
+				parts[index] = box(frame, VOID)
+				corners[index] = Instance.new("UICorner")
+				corners[index].Parent = parts[index]
+			end
 		end
-		table.insert(slots, { frame = frame, parts = parts, corners = corners })
+		table.insert(slots, { frame = frame, parts = parts, corners = corners, ground = ground, object = object })
 	end
 	originX, originY = math.huge, math.huge
 
@@ -319,7 +369,7 @@ local function layout()
 		end
 		entity.poses = {}
 		entity.shown = nil
-		entity.frame.Size = UDim2.fromOffset(Sprites.WIDTH * pixel, Sprites.HEIGHT * pixel)
+		entity.frame.Size = UDim2.fromOffset(CHARACTER.X * pixel, CHARACTER.Y * pixel)
 	end
 end
 
@@ -329,7 +379,31 @@ local function drawTiles(firstX: number, firstY: number)
 	for index, slot in slots do
 		local tx = firstX + (index - 1) % columns
 		local ty = firstY + (index - 1) // columns
-		local style = TILES[WorldRules.tileAt(MapConfig, tx, ty) or ""]
+		local kind = WorldRules.tileAt(MapConfig, tx, ty)
+		if useAtlas then
+			local under = OBJECTS[kind or ""]
+			local rect = kind and Atlas[under or kind]
+			slot.frame.Position = UDim2.fromOffset(tx * tile, ty * tile)
+			slot.frame.BackgroundColor3 = VOID
+			slot.ground.Visible = rect ~= nil
+			if rect then
+				slot.ground.ImageRectOffset = Vector2.new(rect[1], rect[2])
+				slot.ground.ImageRectSize = Vector2.new(rect[3], rect[4])
+			end
+			local shape = under and Atlas[kind :: string]
+			slot.object.Visible = shape ~= nil
+			if shape then
+				-- Pohon Induk (128px) selebar 2 tile dan lebih, jadi titik tengahnya di tepi kanan tile G.
+				local center = if kind == "G" then tx + 1 else tx + 0.5
+				slot.object.ImageRectOffset = Vector2.new(shape[1], shape[2])
+				slot.object.ImageRectSize = Vector2.new(shape[3], shape[4])
+				slot.object.Size = UDim2.fromOffset(shape[3] * pixel, shape[4] * pixel)
+				slot.object.Position = UDim2.fromOffset(center * tile, (ty + 1) * tile)
+				slot.object.ZIndex = 10 + math.floor((ty + 0.8) * 10)
+			end
+			continue
+		end
+		local style = TILES[kind or ""]
 		slot.frame.Position = UDim2.fromOffset(tx * tile, ty * tile)
 		slot.frame.BackgroundColor3 = if style then style.base else VOID
 		for number, part in slot.parts do
@@ -406,7 +480,7 @@ local function addEntity(id: number, name: string, userId: number, x: number, y:
 	end
 	local frame = box(world, nil)
 	frame.AnchorPoint = Vector2.new(0.5, 1)
-	frame.Size = UDim2.fromOffset(Sprites.WIDTH * pixel, Sprites.HEIGHT * pixel)
+	frame.Size = UDim2.fromOffset(CHARACTER.X * pixel, CHARACTER.Y * pixel)
 
 	local label = Instance.new("TextLabel")
 	label.AnchorPoint = Vector2.new(0.5, 1)

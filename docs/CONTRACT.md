@@ -13,6 +13,10 @@ Berlaku untuk AI 2 dan AI 3. Perubahan kontrak hanya lewat AI 1.
 - `solid`: huruf tile yang tidak bisa dilewati. `spawn`: titik muncul.
 - Huruf tile baru juga butuh tampilan di tabel `TILES` di `WorldController` (minta ke AI 1). Maksimal 7 kotak hiasan per tile.
 
+## Gambar
+- `tools/art.py` menghasilkan `assets/atlas.png` dan `shared/World/Atlas.luau`. Huruf map baru butuh gambar dengan nama huruf itu.
+- ID gambar yang sudah diunggah diisi di `shared/World/AssetConfig.luau`. Kosong: tampilan sederhana dari kode.
+
 ## Gerak (AI 1)
 - `WorldRules.step` dan `WorldRules.blocked` adalah satu-satunya aturan tabrakan.
 - Server mensimulasikan 20 kali per detik. Kecepatan 4 tile/detik.

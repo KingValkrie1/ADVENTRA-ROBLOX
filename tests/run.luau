@@ -99,6 +99,20 @@ check(not pcall(registry.register, 5, "Dewa"), "gagal saat pengesahan")
 profiles.UpdateAsync = original
 check(registry.register(5, "Eka") == "ok" and names.data.dewa == nil, "reservasi lama dilepas")
 
+-- Atlas harus punya gambar untuk setiap huruf map (X = bagian Pohon Induk, tanpa gambar).
+local Atlas = require("../src/shared/World/Atlas")
+for _, row in MapConfig.rows do
+	for x = 1, #row do
+		local kind = string.sub(row, x, x)
+		check(kind == "X" or Atlas[kind] ~= nil, "gambar tile " .. kind)
+	end
+end
+for direction = 1, 4 do
+	for _, frame in { "idle", "stepA", "stepB" } do
+		check(Atlas[`hero{direction}{frame}`] ~= nil, "gambar karakter")
+	end
+end
+
 -- Dunia 2D
 for y, row in MapConfig.rows do
 	check(#row == #MapConfig.rows[1], "lebar baris map sama " .. y)

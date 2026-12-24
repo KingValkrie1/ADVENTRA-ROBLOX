@@ -20,6 +20,8 @@ Tiruan tidak memeriksa tampilan, sentuhan asli, jaringan asli, atau DataStore as
 
 Tata letak HUD mengikuti referensi TWOM dari pemilik (ikon dan gambar buatan sendiri). Tombol HUD dan angka HP/MP/Lv/EXP belum berfungsi.
 
+Gambar detail (`assets/atlas.png`) dan Pohon Induk serta kedai sudah dibuat. Belum tampil di game sebelum atlas diunggah dan ID-nya diisi.
+
 ## Belum ada
 Combat, monster, EXP/level, class, skill, quest, item, equipment, NPC, dialog, inventory, HUD, dungeon, party, guild, trading, PvP, audio, simpan posisi, cerita dan dunia.
 

@@ -1,7 +1,7 @@
 --!strict
 -- Desa awal (milik AI 3). Satu huruf = satu tile.
 -- . rumput   ; rumput lebat   f bunga   , jalan   p lantai alun-alun
--- T pohon   b semak   o batu   ~ air   F pagar   1234 air mancur
+-- T pohon   b semak   o batu   ~ air   F pagar   G+X Pohon Induk   P panji   h bangku   m meja   k api unggun   n papan
 -- A/R atap merah   V/B atap biru   W dinding   J jendela   D pintu
 export type MapData = {
 	spawn: { x: number, y: number },
@@ -12,7 +12,7 @@ export type MapData = {
 local map: MapData = {
 	spawn = { x = 23.5, y = 19.5 },
 	solid = {
-		T = true, b = true, o = true, ["~"] = true, F = true, ["1"] = true, ["2"] = true, ["3"] = true, ["4"] = true,
+		T = true, b = true, o = true, ["~"] = true, F = true, G = true, X = true, P = true, h = true, m = true, k = true, n = true,
 		A = true, R = true, V = true, B = true, W = true, J = true, D = true,
 	},
 	rows = {
@@ -29,15 +29,15 @@ local map: MapData = {
 		"TT..T..RRRRRf;...,.;T;.,,.;.;.~~~~~~~~~~~~....TT",
 		"TTT.;T.WJDJW.;...,fof;;,,f;.b..~~~~~~~~~~f;f.TTT",
 		"TT.;.;;..,;f.b...,.....,,.......f.~~~~.f......TT",
-		"TTTo;;.;.,f;.;b..,ppppppppppppp....;;...ob.;.TTT",
-		"TTTTb.f;f,f.f.;..,bpppp12ppppbp..fT.;T.f....f.TT",
-		"TTTb.f.f.,..;To;.,ppppp34pppppp.;...;..;.b.o..TT",
-		"TT...;f..,;..ff;.,ppppppppppppp...f..;.;..f.;.TT",
-		"TTT,,,,,,,,,,,,,,pppppppppppppp,,,,,,,,,,,,,,TTT",
+		"TTTo;;.;.,f;.;b..pPppppppppnpPp....;;...ob.;.TTT",
+		"TTTTb.f;f,f.f.;..pppppppppppppp..fT.;T.f....f.TT",
+		"TTTb.f.f.,..;To;.pppphpXXphpppp.;...;..;.b.o..TT",
+		"TT...;f..,;..ff;.ppppppGXpppppp...f..;.;..f.;.TT",
+		"TTT,,,,,,,,,,,,,,pppphpppphpppp,,,,,,,,,,,,,,TTT",
 		"TTT,,,,,,,,,,,,,,pppppppppppppp,,,,,,,,,,,,,,.TT",
 		"TTT......;..;.,..pppppppppppppp...,,;f...;;...TT",
-		"TTT.b;.;.;..bf,..pppppppppppppp.;.,,;;.;f;.b..TT",
-		"TT.......b.T..,;.pbppppppppppbp.;.,,.;b.f..f.TTT",
+		"TTT.b;.;.;..bf,..ppppppppppppmp.;.,,;;.;f;.b..TT",
+		"TT.......b.T..,;.pPppppppppmkPp.;.,,.;b.f..f.TTT",
 		"TTTTT....;....,..pppppppppppppp..;,,..f...f...TT",
 		"TTT.ffT.VVVVVV,f.......,,.....FFFF..FFFFF....TTT",
 		"TT....;;BBBBBB,.o.;..f;,,ff;T.F;;;;;;;;;F.T...TT",
