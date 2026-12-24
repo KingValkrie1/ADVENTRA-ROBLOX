@@ -1,5 +1,5 @@
 --!strict
--- Joystick 4 arah (HP/mouse) dan WASD/panah (PC). Mengabarkan "moveDirection".
+-- Keypad 4 arah (HP/mouse) dan WASD/panah (PC). Mengabarkan "moveDirection".
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,18 +41,28 @@ local function release(key: any)
 	end
 end
 
-local function circle(parent: Instance, size: number, transparency: number): Frame
-	local frame = Instance.new("Frame")
-	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromOffset(size, size)
-	frame.BackgroundColor3 = Color3.new(1, 1, 1)
-	frame.BackgroundTransparency = transparency
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = frame
-	frame.Parent = parent
-	return frame
+local PAD_SIZE = 150
+
+-- Posisi tombol panah di dalam kotak 3x3, urut sesuai arah 1-4.
+local ARROWS = {
+	{ text = "▼", x = 1, y = 2 },
+	{ text = "◀", x = 0, y = 1 },
+	{ text = "▶", x = 2, y = 1 },
+	{ text = "▲", x = 1, y = 0 },
+}
+
+local function arrow(parent: Instance, info: { text: string, x: number, y: number }): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Position = UDim2.fromScale(info.x / 3, info.y / 3)
+	label.Size = UDim2.fromScale(1 / 3, 1 / 3)
+	label.Text = info.text
+	label.TextSize = 26
+	label.Font = Enum.Font.Arcade
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(40, 44, 60)
+	label.BackgroundTransparency = 0.35
+	label.Parent = parent
+	return label
 end
 
 function InputController.Init(context: any)
@@ -60,29 +70,42 @@ function InputController.Init(context: any)
 
 	-- Sengaja memakai inset bawaan, supaya koordinat sentuhan dan posisi GUI sama.
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "Joystick"
+	gui.Name = "Keypad"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 5
 	gui.Enabled = false
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-	local pad = circle(gui, 130, 0.75)
-	pad.Position = UDim2.new(0, 100, 1, -90)
-	local knob = circle(pad, 52, 0.3)
+	local pad = Instance.new("Frame")
+	pad.AnchorPoint = Vector2.new(0, 1)
+	pad.Position = UDim2.new(0, 20, 1, -16)
+	pad.Size = UDim2.fromOffset(PAD_SIZE, PAD_SIZE)
+	pad.BackgroundTransparency = 1
+	pad.Parent = gui
+
+	local buttons = {}
+	for direction, info in ARROWS do
+		buttons[direction] = arrow(pad, info)
+	end
+
+	local function highlight()
+		for direction, button in buttons do
+			button.BackgroundTransparency = if direction == stick then 0 else 0.35
+		end
+	end
 
 	local function drag(input: InputObject)
 		local center = pad.AbsolutePosition + pad.AbsoluteSize / 2
 		local dx, dy = input.Position.X - center.X, input.Position.Y - center.Y
 		stick = WorldRules.directionFromOffset(dx, dy, 14)
-		local scale = math.min(1, 40 / math.max(1, math.sqrt(dx * dx + dy * dy)))
-		knob.Position = UDim2.new(0.5, dx * scale, 0.5, dy * scale)
+		highlight()
 		update()
 	end
 
 	local function letGo()
 		touch = nil
 		stick = 0
-		knob.Position = UDim2.fromScale(0.5, 0.5)
+		highlight()
 		update()
 	end
 

@@ -21,7 +21,7 @@ Tidak memakai karakter, fisika, atau kamera 3D Roblox.
 | Sprite dan animasi | `shared/World/Sprites` |
 | Posisi resmi pemain | `server/Services/MovementService` |
 | Gambar tile, pemain, kamera | `client/Controllers/WorldController` |
-| Joystick dan WASD | `client/Controllers/InputController` |
+| Keypad dan WASD | `client/Controllers/InputController` |
 
 Client mengirim arah saja. Gerak sendiri diprediksi di client lalu disamakan dengan server; pemain lain diinterpolasi. Posisi tidak disimpan: setiap masuk mulai di spawn. Semua posisi dikirim ke semua pemain (belum difilter jarak; cukup untuk map kecil).
 

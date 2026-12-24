@@ -140,7 +140,7 @@ local a = join(1, "akun1")
 check(a.gui.CharacterScreen.Enabled ~= false, "layar nama tampil")
 register(a, "Aria")
 check(a.gui.CharacterScreen.Enabled == false, "layar nama ditutup")
-check(a.gui.Joystick.Enabled == true, "joystick tampil")
+check(a.gui.Keypad.Enabled == true, "keypad tampil")
 frames(0.5)
 check(avatar(a, "Aria") ~= nil, "karakter sendiri tergambar")
 local startX = avatar(a, "Aria").Position.X.Offset
@@ -156,11 +156,11 @@ frames(1)
 a.input.InputEnded:Fire(key, false)
 frames(1)
 local moved = avatar(a, "Aria").Position.X.Offset - startX
-check(moved > 3 * 32 and moved < 5 * 32, "WASD: maju sekitar 4 tile, dapat " .. moved)
+check(moved > 3 * 48 and moved < 5 * 48, "WASD: maju sekitar 4 tile, dapat " .. moved)
 check(math.abs(avatar(b, "Aria").Position.X.Offset - avatar(a, "Aria").Position.X.Offset) <= 4, "pemain lain melihat posisi yang sama")
 
--- Joystick: tekan di bawah pusat pad lalu lepas.
-local pad = a.gui.Joystick:GetChildren()[1]
+-- Keypad: tekan di bawah pusat pad lalu lepas.
+local pad = a.gui.Keypad:GetChildren()[1]
 pad.AbsoluteSize, pad.AbsolutePosition = M.vec(130, 130), M.vec(35, 205)
 local touch = { UserInputType = M.Enum.UserInputType.Touch, Position = { X = 100, Y = 310 }, KeyCode = M.Enum.KeyCode.Unknown }
 local beforeY = avatar(a, "Aria").Position.Y.Offset
@@ -168,7 +168,7 @@ pad.InputBegan:Fire(touch)
 frames(0.5)
 a.input.InputEnded:Fire(touch, false)
 frames(1)
-check(avatar(a, "Aria").Position.Y.Offset > beforeY + 32, "joystick bergerak ke bawah")
+check(avatar(a, "Aria").Position.Y.Offset > beforeY + 48, "keypad bergerak ke bawah")
 
 local rest = avatar(a, "Aria").Position.Y.Offset
 frames(1)
@@ -177,7 +177,7 @@ check(avatar(a, "Aria").Position.Y.Offset == rest, "diam setelah dilepas")
 -- Tahan ke kanan lama: harus berhenti di tembok/pohon, tidak keluar map (40 tile).
 a.input.InputBegan:Fire(key, false)
 frames(12)
-check(avatar(a, "Aria").Position.X.Offset < 39 * 32, "tabrakan menahan pemain")
+check(avatar(a, "Aria").Position.X.Offset < 39 * 48, "tabrakan menahan pemain")
 
 Players.PlayerRemoving:Fire(b.player)
 check(avatar(a, "Bima") == nil, "pemain keluar dihapus")

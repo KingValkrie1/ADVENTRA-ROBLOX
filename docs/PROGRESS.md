@@ -7,7 +7,7 @@ Repository kosong: tidak ada commit, branch, atau file. Tidak ada pekerjaan Lead
 Game dipastikan **2D top-down**. Lantai dan spawn 3D dihapus dari project, karakter 3D bawaan dimatikan.
 
 ## Sudah ada (v0.3.0, 2026-12-24)
-Pemilik menyetujui 2D top-down. Prototype: username, map 40x30, sprite pemain, gerak 4 arah, kamera, tabrakan, animasi idle dan jalan, joystick dan WASD, pemain lain terlihat.
+Pemilik menyetujui 2D top-down. Prototype: username, map 40x30, sprite pemain, gerak 4 arah, kamera, tabrakan, animasi idle dan jalan, keypad dan WASD, pemain lain terlihat.
 
 | Jenis tes | Hasil |
 | --- | --- |
@@ -33,7 +33,7 @@ Buka `ADVENTRA.rbxlx`, `View > Output`, tekan Play.
 - [ ] WASD dan panah: gerak 4 arah, animasi jalan, diam saat dilepas
 - [ ] Kamera mengikuti karakter
 - [ ] Tertahan pohon, air, tembok
-- [ ] Joystick bisa di-drag dengan mouse
-- [ ] `Test > Device` pilih HP Android: ukuran pas, joystick bisa dipakai
+- [ ] Keypad bisa diklik dan digeser dengan mouse
+- [ ] `Test > Device` pilih HP Android: ukuran pas, keypad bisa dipakai
 - [ ] `Test > Clients and Servers`, 2 pemain: saling terlihat bergerak
 - [ ] Output: `Server jalan, 3 service, 0 error`, tanpa teks merah

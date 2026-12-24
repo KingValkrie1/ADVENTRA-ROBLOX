@@ -8,7 +8,7 @@
 1. Download [`release/ADVENTRA.rbxlx`](release/ADVENTRA.rbxlx) (buka filenya di GitHub, lalu tekan tombol download). AI 1 membuat ulang file ini setiap versi baru.
 2. Pasang/buka Roblox Studio, login.
 3. `File > Open from File` lalu pilih `ADVENTRA.rbxlx`.
-4. Buka `View > Output`, tekan **Play**, lalu buat nama karakter. Gerak: WASD/panah atau joystick (bisa diklik mouse).
+4. Buka `View > Output`, tekan **Play**, lalu buat nama karakter. Gerak: WASD/panah atau keypad (bisa diklik mouse).
 
 ## Build dari source
 Butuh [Rojo](https://github.com/rojo-rbx/rojo) 7.5.1:

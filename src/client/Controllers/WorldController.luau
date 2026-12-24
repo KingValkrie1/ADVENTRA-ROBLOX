@@ -89,10 +89,10 @@ local function buildPose(entity: Entity, direction: number, frameName: string): 
 	return holder
 end
 
--- Ukuran mengikuti layar: kira-kira 10 tile pada sisi terpendek, piksel tetap bulat.
+-- Ukuran mengikuti layar: kira-kira 7 tile pada sisi terpendek, piksel tetap bulat.
 local function layout()
 	local size = view.AbsoluteSize
-	pixel = math.max(1, math.floor(math.min(size.X, size.Y) / 160))
+	pixel = math.max(1, math.floor(math.min(size.X, size.Y) / 112))
 	tile = 16 * pixel
 	columns = math.ceil(size.X / tile) + 2
 	rows = math.ceil(size.Y / tile) + 2
