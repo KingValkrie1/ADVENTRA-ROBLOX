@@ -36,7 +36,7 @@ local map: MapData = {
 		"TTT,,,,,,,,,,,,,,pppphpppphpppp,,,,,,,,,,,,,,TTT",
 		"TTT,,,,,,,,,,,,,,pppppppppppppp,,,,,,,,,,,,,,.TT",
 		"TTT......;..;.,..pppppppppppppp...,,;f...;;...TT",
-		"TTT.b;.;.;..bf,..ppppppppppppmp.;.,,;;.;f;.b..TT",
+		"TTT.b;.;.;..bf,..pppppppppppmpp.;.,,;;.;f;.b..TT",
 		"TT.......b.T..,;.pPppppppppmkPp.;.,,.;b.f..f.TTT",
 		"TTTTT....;....,..pppppppppppppp..;,,..f...f...TT",
 		"TTT.ffT.VVVVVV,f.......,,.....FFFF..FFFFF....TTT",
