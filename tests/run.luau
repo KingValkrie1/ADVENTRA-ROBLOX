@@ -105,6 +105,26 @@ for y, row in MapConfig.rows do
 	check(MapConfig.solid[string.sub(row, 1, 1)] == true and MapConfig.solid[string.sub(row, -1)] == true, "pinggir map tertutup " .. y)
 end
 check(not WorldRules.blocked(MapConfig, MapConfig.spawn.x, MapConfig.spawn.y), "spawn bisa dilewati")
+local seen: { [string]: boolean } = {}
+local stack = { { math.floor(MapConfig.spawn.x), math.floor(MapConfig.spawn.y) } }
+while #stack > 0 do
+	local cell = table.remove(stack) :: { number }
+	local tx, ty = cell[1], cell[2]
+	local kind = WorldRules.tileAt(MapConfig, tx, ty)
+	if kind and not MapConfig.solid[kind] and not seen[`{tx},{ty}`] then
+		seen[`{tx},{ty}`] = true
+		for _, step in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			table.insert(stack, { tx + step[1], ty + step[2] })
+		end
+	end
+end
+for y, row in MapConfig.rows do
+	for x = 1, #row do
+		if not MapConfig.solid[string.sub(row, x, x)] then
+			check(seen[`{x - 1},{y - 1}`] == true, `tile bisa dicapai dari spawn {x},{y}`)
+		end
+	end
+end
 local room = { rows = { "#####", "#...#", "#.#.#", "#####" }, solid = { ["#"] = true } }
 local x, y = WorldRules.step(room, 1.5, 1.5, 3, 0.1)
 check(math.abs(x - 1.9) < 1e-6 and y == 1.5, "gerak kanan sesuai kecepatan")

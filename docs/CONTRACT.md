@@ -11,7 +11,7 @@ Berlaku untuk AI 2 dan AI 3. Perubahan kontrak hanya lewat AI 1.
 ## Map (`shared/World/MapConfig.luau`, AI 3)
 - `rows`: satu string per baris, panjang sama, maksimal 255x255. Pinggir harus solid.
 - `solid`: huruf tile yang tidak bisa dilewati. `spawn`: titik muncul.
-- Huruf tile baru juga butuh tampilan di tabel `TILES` di `WorldController` (minta ke AI 1). Maksimal 3 kotak hiasan per tile.
+- Huruf tile baru juga butuh tampilan di tabel `TILES` di `WorldController` (minta ke AI 1). Maksimal 7 kotak hiasan per tile.
 
 ## Gerak (AI 1)
 - `WorldRules.step` dan `WorldRules.blocked` adalah satu-satunya aturan tabrakan.

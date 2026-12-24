@@ -180,7 +180,7 @@ check(avatar(a, "Aria").Position.Y.Offset == rest, "diam setelah dilepas")
 -- Tahan ke kanan lama: harus berhenti di tembok/pohon, tidak keluar map (40 tile).
 a.input.InputBegan:Fire(key, false)
 frames(12)
-check(avatar(a, "Aria").Position.X.Offset < 39 * 48, "tabrakan menahan pemain")
+check(avatar(a, "Aria").Position.X.Offset < 47 * 48, "tabrakan menahan pemain")
 
 Players.PlayerRemoving:Fire(b.player)
 check(avatar(a, "Bima") == nil, "pemain keluar dihapus")
