@@ -38,7 +38,11 @@ local clients = {}
 
 local function udim2(x, ox, y, oy) return { X = { Scale = x, Offset = ox }, Y = { Scale = y, Offset = oy } } end
 local UDim2 = { new = udim2, fromScale = function(x, y) return udim2(x, 0, y, 0) end, fromOffset = function(x, y) return udim2(0, x, 0, y) end }
-local Color3 = { new = function() return {} end, fromRGB = function() return {} end }
+local Color3 = {
+	new = function(r, g, b) return { (r or 0) * 255, (g or 0) * 255, (b or 0) * 255 } end,
+	fromRGB = function(r, g, b) return { r, g, b } end,
+}
+local ColorSequence = { new = function(a, b) return { a, b } end }
 local Vector2 = { new = M.vec }
 local UDim = { new = function() return {} end }
 
@@ -47,7 +51,7 @@ local function environment(game, Instance)
 	local function load(module)
 		if cache[module] == nil then
 			local source = SOURCES[paths[module]]
-			cache[module] = source(module, load, game, Instance, M.Enum, UDim2, UDim, Vector2, Color3, warnings) or true
+			cache[module] = source(module, load, game, Instance, M.Enum, UDim2, UDim, Vector2, Color3, warnings, ColorSequence) or true
 		end
 		return cache[module]
 	end

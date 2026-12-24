@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Sprites = require(ReplicatedStorage.Shared.World.Sprites)
+local Icons = require(script.Parent.Parent.UI.Icons)
 
 local HudController = {}
 
@@ -70,19 +71,40 @@ function HudController.Init(context: any)
 		Enabled = false,
 	})
 
-	-- Kiri atas: HP, MP, potret, level, nama.
-	for index, bar in { { "HP", Color3.fromRGB(226, 62, 62) }, { "MP", Color3.fromRGB(40, 158, 232) } } do
-		local back = panel(gui, UDim2.fromOffset(52, 8 + (index - 1) * 21), UDim2.fromOffset(142, 19), DARK, 0.5)
-		local fill = panel(back, UDim2.fromOffset(2, 2), UDim2.new(1, -4, 1, -4), bar[2] :: Color3, 0.5)
-		label(fill, `{bar[1]} -- / --`, 12)
+	-- Kiri atas: potret, level, nama, HP, MP.
+	local function shade(object: Instance, top: Color3, bottom: Color3)
+		make("UIGradient", object, { Color = ColorSequence.new(top, bottom), Rotation = 90 })
 	end
-	local portrait = panel(gui, UDim2.fromOffset(8, 4), UDim2.fromOffset(52, 52), Color3.fromRGB(150, 196, 232), 0.5)
+	local function stroke(object: Instance, color: Color3, thickness: number, transparency: number?)
+		make("UIStroke", object, {
+			Color = color,
+			Thickness = thickness,
+			Transparency = transparency or 0,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		})
+	end
+
+	local bars = {
+		{ "HP", Color3.fromRGB(255, 112, 100), Color3.fromRGB(196, 32, 48) },
+		{ "MP", Color3.fromRGB(96, 206, 255), Color3.fromRGB(24, 112, 208) },
+	}
+	for index, bar in bars do
+		local back = panel(gui, UDim2.fromOffset(40, 12 + (index - 1) * 19), UDim2.fromOffset(150, 16), DARK, 0.5)
+		stroke(back, WHITE, 1.5)
+		local fill = panel(back, UDim2.fromOffset(2, 2), UDim2.new(1, -4, 1, -4), WHITE, 0.5)
+		shade(fill, bar[2] :: Color3, bar[3] :: Color3)
+		label(back, bar[1] :: string, 11)
+	end
+	local portrait = panel(gui, UDim2.fromOffset(8, 6), UDim2.fromOffset(52, 52), WHITE, 0.5)
+	shade(portrait, Color3.fromRGB(190, 228, 255), Color3.fromRGB(92, 142, 204))
+	stroke(portrait, WHITE, 3)
 	drawPortrait(portrait)
-	local level = panel(gui, UDim2.fromOffset(14, 52), UDim2.fromOffset(40, 17), DARK, 0.4)
-	label(level, "Lv 1", 12)
+	local level = panel(gui, UDim2.fromOffset(16, 49), UDim2.fromOffset(36, 16), DARK, 0.5)
+	stroke(level, Color3.fromRGB(255, 208, 72), 1.5)
+	label(level, "1", 12)
 	local name = label(gui, "", 13, {
-		Position = UDim2.fromOffset(64, 50),
-		Size = UDim2.fromOffset(150, 18),
+		Position = UDim2.fromOffset(68, 50),
+		Size = UDim2.fromOffset(150, 16),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 
@@ -103,22 +125,7 @@ function HudController.Init(context: any)
 		end
 	end)
 
-	local function button(position: UDim2, size: number, color: Color3, text: string, feature: string)
-		local object = make("TextButton", gui, {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = position,
-			Size = UDim2.fromOffset(size, size),
-			BackgroundColor3 = color,
-			BackgroundTransparency = 0.1,
-			Text = text,
-			TextSize = if size > 70 then 18 else 12,
-			Font = Enum.Font.GothamBold,
-			TextColor3 = WHITE,
-			TextStrokeTransparency = 0.3,
-			AutoButtonColor = true,
-		})
-		round(object, 0.5)
-		make("UIStroke", object, { Color = WHITE, Thickness = 2, Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	local function press(object: any, feature: string)
 		object.Activated:Connect(function()
 			toast.Text = `{feature} belum tersedia`
 			toast.Visible = true
@@ -126,21 +133,47 @@ function HudController.Init(context: any)
 		end)
 	end
 
-	-- Kanan atas: menu.
-	local menus = { { "★", "Event" }, { "$", "Shop" }, { "✚", "Map" }, { "▣", "Inventory" }, { "≡", "Menu" } }
-	for index, menu in menus do
-		local x = -30 - (#menus - index) * 54
-		button(UDim2.new(1, x, 0, 24), 40, Color3.fromRGB(150, 98, 52), menu[1], menu[2])
-		label(gui, menu[2], 11, { Position = UDim2.new(1, x - 30, 0, 44), Size = UDim2.fromOffset(60, 14) })
+	local function touchArea(position: UDim2, size: UDim2, feature: string): any
+		local object = make("TextButton", gui, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = position,
+			Size = size,
+			BackgroundTransparency = 1,
+			Text = "",
+			AutoButtonColor = false,
+		})
+		press(object, feature)
+		return object
 	end
-	button(UDim2.new(1, -30, 0, 86), 38, Color3.fromRGB(80, 90, 130), "Chat", "Chat")
+
+	-- Tombol bulat: cincin terang, isi bergradasi, ikon di tengah.
+	local function orb(position: UDim2, size: number, top: Color3, bottom: Color3, icon: string, feature: string)
+		local object = touchArea(position, UDim2.fromOffset(size, size), feature)
+		object.BackgroundColor3 = WHITE
+		object.BackgroundTransparency = 0.12
+		round(object, 0.5)
+		shade(object, top, bottom)
+		stroke(object, Color3.fromRGB(244, 236, 210), 3, 0.1)
+		Icons.draw(object, icon, math.floor(size * 0.66 / 12))
+	end
+
+	-- Kanan atas: menu berupa ikon dengan nama di bawahnya.
+	local menus = { { "event", "Event" }, { "shop", "Shop" }, { "map", "Map" }, { "bag", "Inventory" }, { "menu", "Menu" } }
+	for index, menu in menus do
+		local x = -32 - (#menus - index) * 54
+		local object = touchArea(UDim2.new(1, x, 0, 26), UDim2.fromOffset(48, 48), menu[2])
+		Icons.draw(object, menu[1], 3).Position = UDim2.fromScale(0.5, 0.4)
+		label(object, menu[2], 11, { Position = UDim2.fromOffset(-6, 34), Size = UDim2.fromOffset(60, 14) })
+	end
+	local chat = touchArea(UDim2.new(1, -30, 0, 78), UDim2.fromOffset(44, 44), "Chat")
+	Icons.draw(chat, "chat", 3)
 
 	-- Kanan bawah: serang di pojok, skill melingkar di sekitarnya.
-	button(UDim2.new(1, -58, 1, -62), 84, Color3.fromRGB(70, 130, 140), "Serang", "Serangan")
-	button(UDim2.new(1, -142, 1, -36), 52, Color3.fromRGB(150, 60, 50), "Skill 1", "Skill")
-	button(UDim2.new(1, -146, 1, -94), 52, Color3.fromRGB(50, 100, 180), "Skill 2", "Skill")
-	button(UDim2.new(1, -112, 1, -144), 52, Color3.fromRGB(150, 60, 50), "Skill 3", "Skill")
-	button(UDim2.new(1, -52, 1, -144), 52, Color3.fromRGB(90, 140, 90), "Ambil", "Ambil item")
+	orb(UDim2.new(1, -56, 1, -60), 84, Color3.fromRGB(150, 196, 214), Color3.fromRGB(56, 90, 120), "sword", "Serangan")
+	orb(UDim2.new(1, -134, 1, -36), 50, Color3.fromRGB(255, 176, 80), Color3.fromRGB(150, 36, 36), "fire", "Skill")
+	orb(UDim2.new(1, -137, 1, -91), 50, Color3.fromRGB(176, 232, 255), Color3.fromRGB(40, 80, 180), "ice", "Skill")
+	orb(UDim2.new(1, -104, 1, -137), 50, Color3.fromRGB(196, 150, 255), Color3.fromRGB(80, 40, 140), "bolt", "Skill")
+	orb(UDim2.new(1, -46, 1, -142), 46, Color3.fromRGB(150, 214, 150), Color3.fromRGB(40, 110, 80), "hand", "Ambil item")
 
 	-- Bawah: EXP.
 	local track = panel(gui, UDim2.new(0, 0, 1, -5), UDim2.new(1, 0, 0, 5), DARK, 0)

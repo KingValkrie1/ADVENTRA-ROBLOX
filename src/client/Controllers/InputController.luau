@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local WorldRules = require(ReplicatedStorage.Shared.World.WorldRules)
+local Icons = require(script.Parent.Parent.UI.Icons)
 
 local KEYS: { [any]: number } = {
 	[Enum.KeyCode.S] = 1,
@@ -45,27 +46,36 @@ local PAD_SIZE = 150
 
 -- Posisi tombol panah di dalam kotak 3x3, urut sesuai arah 1-4.
 local ARROWS = {
-	{ text = "▼", x = 1, y = 2 },
-	{ text = "◀", x = 0, y = 1 },
-	{ text = "▶", x = 2, y = 1 },
-	{ text = "▲", x = 1, y = 0 },
+	{ icon = "down", x = 1, y = 2 },
+	{ icon = "left", x = 0, y = 1 },
+	{ icon = "right", x = 2, y = 1 },
+	{ icon = "up", x = 1, y = 0 },
 }
 
-local function arrow(parent: Instance, info: { text: string, x: number, y: number }): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Position = UDim2.fromScale(info.x / 3, info.y / 3)
-	label.Size = UDim2.fromScale(1 / 3, 1 / 3)
-	label.Text = info.text
-	label.TextSize = 26
-	label.Font = Enum.Font.Arcade
-	label.TextColor3 = Color3.fromRGB(90, 90, 100)
-	label.BackgroundColor3 = Color3.fromRGB(245, 242, 232)
-	label.BackgroundTransparency = 0.35
-	label.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.2, 0)
-	corner.Parent = label
-	return label
+local PAPER = Color3.fromRGB(246, 242, 230)
+
+local function corner(parent: Instance, radius: number)
+	local object = Instance.new("UICorner")
+	object.CornerRadius = UDim.new(radius, 0)
+	object.Parent = parent
+end
+
+local function plate(parent: Instance, position: UDim2, size: UDim2, radius: number, transparency: number): Frame
+	local frame = Instance.new("Frame")
+	frame.Position = position
+	frame.Size = size
+	frame.BorderSizePixel = 0
+	frame.BackgroundColor3 = PAPER
+	frame.BackgroundTransparency = transparency
+	corner(frame, radius)
+	frame.Parent = parent
+	return frame
+end
+
+local function arrow(parent: Instance, info: { icon: string, x: number, y: number }): Frame
+	local frame = plate(parent, UDim2.new(info.x / 3, 2, info.y / 3, 2), UDim2.new(1 / 3, -4, 1 / 3, -4), 0.25, 0.2)
+	Icons.draw(frame, info.icon, 3)
+	return frame
 end
 
 function InputController.Init(context: any)
@@ -86,6 +96,8 @@ function InputController.Init(context: any)
 	pad.BackgroundTransparency = 1
 	pad.Parent = gui
 
+	plate(pad, UDim2.fromScale(-0.04, -0.04), UDim2.fromScale(1.08, 1.08), 0.5, 0.8)
+	plate(pad, UDim2.new(1 / 3, 0, 1 / 3, 0), UDim2.fromScale(1 / 3, 1 / 3), 0.2, 0.45)
 	local buttons = {}
 	for direction, info in ARROWS do
 		buttons[direction] = arrow(pad, info)
@@ -93,7 +105,7 @@ function InputController.Init(context: any)
 
 	local function highlight()
 		for direction, button in buttons do
-			button.BackgroundTransparency = if direction == stick then 0 else 0.35
+			button.BackgroundTransparency = if direction == stick then 0 else 0.2
 		end
 	end
 
