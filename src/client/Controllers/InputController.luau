@@ -58,10 +58,13 @@ local function arrow(parent: Instance, info: { text: string, x: number, y: numbe
 	label.Text = info.text
 	label.TextSize = 26
 	label.Font = Enum.Font.Arcade
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.BackgroundColor3 = Color3.fromRGB(40, 44, 60)
+	label.TextColor3 = Color3.fromRGB(90, 90, 100)
+	label.BackgroundColor3 = Color3.fromRGB(245, 242, 232)
 	label.BackgroundTransparency = 0.35
 	label.Parent = parent
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.2, 0)
+	corner.Parent = label
 	return label
 end
 

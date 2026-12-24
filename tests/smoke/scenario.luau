@@ -141,7 +141,10 @@ check(a.gui.CharacterScreen.Enabled ~= false, "layar nama tampil")
 register(a, "Aria")
 check(a.gui.CharacterScreen.Enabled == false, "layar nama ditutup")
 check(a.gui.Keypad.Enabled == true, "keypad tampil")
+check(a.gui.Hud.Enabled == true, "HUD tampil")
+find(a.gui.Hud, function(n) return n.ClassName == "TextButton" end).Activated:Fire()
 frames(0.5)
+check(find(a.gui.Hud, function(n) return n.Text == "Event belum tersedia" end) ~= nil, "tombol kosong memberi tahu")
 check(avatar(a, "Aria") ~= nil, "karakter sendiri tergambar")
 local startX = avatar(a, "Aria").Position.X.Offset
 

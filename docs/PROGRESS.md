@@ -18,6 +18,8 @@ Pemilik menyetujui 2D top-down. Prototype: username, map 40x30, sprite pemain, g
 
 Tiruan tidak memeriksa tampilan, sentuhan asli, jaringan asli, atau DataStore asli.
 
+Tata letak HUD mengikuti referensi TWOM dari pemilik (ikon dan gambar buatan sendiri). Tombol HUD dan angka HP/MP/Lv/EXP belum berfungsi.
+
 ## Belum ada
 Combat, monster, EXP/level, class, skill, quest, item, equipment, NPC, dialog, inventory, HUD, dungeon, party, guild, trading, PvP, audio, simpan posisi, cerita dan dunia.
 

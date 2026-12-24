@@ -21,7 +21,14 @@ local TILES: { [string]: { base: Color3, parts: { any } } } = {
 	[","] = { base = rgb(196, 164, 112), parts = { { 4, 9, 2, 1, rgb(166, 136, 92) }, { 11, 3, 2, 1, rgb(166, 136, 92) } } },
 	["T"] = {
 		base = rgb(108, 168, 78),
-		parts = { { 6, 10, 4, 6, rgb(110, 76, 48) }, { 1, 2, 14, 9, rgb(48, 108, 58) }, { 4, 0, 8, 5, rgb(70, 136, 70) } },
+		-- { x, y, lebar, tinggi, warna, kebulatan sudut }
+		parts = {
+			{ 2, 12, 12, 4, rgb(86, 138, 64), 0.5 },
+			{ 6, 9, 4, 6, rgb(120, 80, 48), 0 },
+			{ 0, -3, 16, 15, rgb(36, 92, 48), 0.5 },
+			{ 1, -2, 14, 12, rgb(62, 150, 62), 0.5 },
+			{ 3, -1, 8, 6, rgb(120, 200, 80), 0.5 },
+		},
 	},
 	["~"] = { base = rgb(64, 132, 200), parts = { { 2, 4, 5, 1, rgb(140, 196, 236) }, { 9, 11, 5, 1, rgb(140, 196, 236) } } },
 	["#"] = {
@@ -51,7 +58,7 @@ local events: any
 local entities: { [number]: Entity } = {}
 local view: Frame
 local world: Frame
-local slots: { { frame: Frame, parts: { Frame } } } = {}
+local slots: { { frame: Frame, parts: { Frame }, corners: { any } } } = {}
 local pixel = 3 -- ukuran satu piksel sprite di layar
 local tile = 48
 local columns, rows = 0, 0
@@ -104,11 +111,13 @@ local function layout()
 	for _ = 1, columns * rows do
 		local frame = box(world, VOID)
 		frame.Size = UDim2.fromOffset(tile, tile)
-		local parts = {}
-		for index = 1, 3 do
+		local parts, corners = {}, {}
+		for index = 1, 5 do
 			parts[index] = box(frame, VOID)
+			corners[index] = Instance.new("UICorner")
+			corners[index].Parent = parts[index]
 		end
-		table.insert(slots, { frame = frame, parts = parts })
+		table.insert(slots, { frame = frame, parts = parts, corners = corners })
 	end
 	originX, originY = math.huge, math.huge
 
@@ -138,6 +147,7 @@ local function drawTiles(firstX: number, firstY: number)
 				part.Position = UDim2.fromOffset(shape[1] * pixel, shape[2] * pixel)
 				part.Size = UDim2.fromOffset(shape[3] * pixel, shape[4] * pixel)
 				part.BackgroundColor3 = shape[5]
+				slot.corners[number].CornerRadius = UDim.new(shape[6] or 0, 0)
 			end
 		end
 	end
