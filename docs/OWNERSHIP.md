@@ -6,7 +6,7 @@ Hanya pemilik yang mengubah filenya. Butuh perubahan di file orang lain: minta l
 | --- | --- |
 | AI 1 (Lead) | `default.project.json`, `src/*/Main*`, `src/shared/Framework`, `src/shared/Net/Remotes.luau`, `src/shared/Net/Definitions/Core.luau`, `src/shared/Config/GameConfig.luau`, `src/*/Net`, `CoreService`, `CoreController`, `MovementService`, `WorldController`, `InputController`, `shared/World/WorldRules` dan `Snapshot`, sistem karakter dan username (`UsernameService`, `Services/Character`, `CharacterController`, `shared/Character`, `Definitions/Character.luau`), `tests`, `docs`, `README.md` |
 | AI 2 (Gameplay) | Combat 2D: Service, Controller, Config, dan Definitions untuk Combat, Monster, Progression (EXP/level), Class, Skill, Quest, Loot, Dungeon |
-| AI 3 (World & UI) | `shared/World/MapConfig`, `shared/World/Sprites`, `HudController`, `client/UI/Icons`; Service, Controller, Config, dan Definitions untuk Map 2D, Sprite dan animasi, NPC, Dialog, InventoryUI, CharacterUI, HUD (mobile dan PC) |
+| AI 3 (World & UI) | `shared/World/MapConfig`, `shared/World/Art` (lewat `tools/world_art.py`), `HudController`, `client/UI/Icons`; Service, Controller, Config, dan Definitions untuk Map 2D, Sprite dan animasi, NPC, Dialog, InventoryUI, CharacterUI, HUD (mobile dan PC) |
 
 Contoh: `CombatService.luau`, `CombatController.luau`, `CombatConfig.luau`, `Definitions/Combat.luau`.
 

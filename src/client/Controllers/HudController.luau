@@ -5,7 +5,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local Sprites = require(ReplicatedStorage.Shared.World.Sprites)
+local Art = require(ReplicatedStorage.Shared.World.Art)
+local ImageLoader = require(script.Parent.Parent.World.ImageLoader)
 local Icons = require(script.Parent.Parent.UI.Icons)
 
 local HudController = {}
@@ -48,19 +49,22 @@ local function label(parent: Instance, text: string, textSize: number, propertie
 	return object
 end
 
-local function drawPortrait(parent: Instance)
-	local rows = Sprites.rows(1, "idle")
-	for _, run in Sprites.runs(rows) do
-		if run.y < 12 then
-			local color = (Sprites.COLORS :: any)[run.color]
-			make("Frame", parent, {
-				Position = UDim2.fromOffset(2 + run.x * 3, 8 + run.y * 3),
-				Size = UDim2.fromOffset(run.length * 3, 3),
-				BackgroundColor3 = Color3.fromRGB(color[1], color[2], color[3]),
-				BorderSizePixel = 0,
-			})
-		end
+-- Potret = potongan kepala dari sprite kelas pemain.
+local function drawPortrait(parent: Instance, class: string)
+	local rect = Art.sprites[`{class}1idle`]
+	local content = ImageLoader.load("atlas")
+	if not content then
+		return
 	end
+	local image = make("ImageLabel", parent, {
+		Position = UDim2.fromOffset(2, 2),
+		Size = UDim2.new(1, -4, 1, -4),
+		BackgroundTransparency = 1,
+		ResampleMode = Enum.ResamplerMode.Pixelated,
+		ImageRectOffset = Vector2.new(rect[1] + 14, rect[2] + 5),
+		ImageRectSize = Vector2.new(32, 32),
+	});
+	(image :: any).ImageContent = content
 end
 
 function HudController.Init(context: any)
@@ -89,21 +93,23 @@ function HudController.Init(context: any)
 		{ "MP", Color3.fromRGB(96, 206, 255), Color3.fromRGB(24, 112, 208) },
 	}
 	for index, bar in bars do
-		local back = panel(gui, UDim2.fromOffset(40, 12 + (index - 1) * 19), UDim2.fromOffset(150, 16), DARK, 0.5)
+		local back = panel(gui, UDim2.fromOffset(38, 10 + (index - 1) * 15), UDim2.fromOffset(120, 12), DARK, 0.5)
 		stroke(back, WHITE, 1.5)
 		local fill = panel(back, UDim2.fromOffset(2, 2), UDim2.new(1, -4, 1, -4), WHITE, 0.5)
 		shade(fill, bar[2] :: Color3, bar[3] :: Color3)
-		label(back, bar[1] :: string, 11)
+		label(back, bar[1] :: string, 9)
 	end
-	local portrait = panel(gui, UDim2.fromOffset(8, 6), UDim2.fromOffset(52, 52), WHITE, 0.5)
+	local portrait = panel(gui, UDim2.fromOffset(8, 5), UDim2.fromOffset(44, 44), WHITE, 0.5)
 	shade(portrait, Color3.fromRGB(190, 228, 255), Color3.fromRGB(92, 142, 204))
 	stroke(portrait, WHITE, 3)
-	drawPortrait(portrait)
-	local level = panel(gui, UDim2.fromOffset(16, 49), UDim2.fromOffset(36, 16), DARK, 0.5)
+	context.events.on("appearance", function(class: string)
+		drawPortrait(portrait, class)
+	end)
+	local level = panel(gui, UDim2.fromOffset(13, 42), UDim2.fromOffset(34, 14), DARK, 0.5)
 	stroke(level, Color3.fromRGB(255, 208, 72), 1.5)
-	label(level, "Lv --", 11)
+	label(level, "Lv --", 10)
 	local name = label(gui, "", 13, {
-		Position = UDim2.fromOffset(68, 50),
+		Position = UDim2.fromOffset(56, 40),
 		Size = UDim2.fromOffset(150, 16),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
@@ -167,25 +173,29 @@ function HudController.Init(context: any)
 	-- Kanan atas: menu berupa ikon dengan nama di bawahnya.
 	local menus = { { "event", "Event" }, { "shop", "Shop" }, { "map", "Map" }, { "bag", "Inventory" }, { "menu", "Menu" } }
 	for index, menu in menus do
-		local x = -34 - (#menus - index) * 58
-		local object = touchArea(UDim2.new(1, x, 0, 30), UDim2.fromOffset(52, 58), `{menu[2]} belum tersedia`)
-		Icons.draw(object, menu[1], 2).Position = UDim2.new(0.5, 0, 0, 24)
-		label(object, menu[2], 12, { Position = UDim2.fromOffset(-6, 46), Size = UDim2.fromOffset(64, 14) })
+		local x = -28 - (#menus - index) * 46
+		local object = touchArea(UDim2.new(1, x, 0, 24), UDim2.fromOffset(42, 46), `{menu[2]} belum tersedia`)
+		Icons.draw(object, menu[1], 1).Position = UDim2.new(0.5, 0, 0, 16)
+		label(object, menu[2], 10, { Position = UDim2.fromOffset(-4, 30), Size = UDim2.fromOffset(50, 12) })
 	end
-	local chat = touchArea(UDim2.new(1, -34, 0, 92), UDim2.fromOffset(48, 48), "Pakai tombol chat Roblox di bar atas")
-	Icons.draw(chat, "chat", 2)
+	local chat = touchArea(UDim2.new(1, -28, 0, 72), UDim2.fromOffset(40, 40), "Pakai tombol chat Roblox di bar atas")
+	Icons.draw(chat, "chat", 1)
 
-	-- Kanan bawah: serang di pojok, tiga skill dan ambil item melingkar (radius 112, jarak 30 derajat).
-	orb(UDim2.new(1, -58, 1, -64), 88, "sword", 3, "Serangan belum tersedia")
-	orb(UDim2.new(1, -170, 1, -44), 54, "fire", 2, "Skill belum tersedia")
-	orb(UDim2.new(1, -154, 1, -119), 54, "ice", 2, "Skill belum tersedia")
-	orb(UDim2.new(1, -111, 1, -165), 54, "bolt", 2, "Skill belum tersedia")
-	orb(UDim2.new(1, -46, 1, -176), 56, "hand", 2, "Ambil item belum tersedia")
+	-- Kanan bawah: serang di pojok, tiga skill dan tombol bicara melingkar.
+	orb(UDim2.new(1, -48, 1, -52), 68, "sword", 2, "Serangan belum tersedia")
+	orb(UDim2.new(1, -132, 1, -34), 44, "fire", 1, "Skill belum tersedia")
+	orb(UDim2.new(1, -119, 1, -93), 44, "ice", 1, "Skill belum tersedia")
+	orb(UDim2.new(1, -77, 1, -127), 44, "bolt", 1, "Skill belum tersedia")
+	local talk = touchArea(UDim2.new(1, -26, 1, -132), UDim2.fromOffset(46, 46), "Belum bisa bicara: dialog NPC belum dibuat")
+	local talkBack = circle(talk, 46, Color3.fromRGB(248, 200, 72), 0.1)
+	stroke(talkBack, DARK, 2)
+	Icons.draw(talk, "hand", 1)
+	label(talk, "Bicara", 10, { Position = UDim2.new(0, 0, 1, -8), Size = UDim2.new(1, 0, 0, 12) })
 
 	-- Bawah: EXP.
 	local track = panel(gui, UDim2.new(0, 0, 1, -5), UDim2.new(1, 0, 0, 5), DARK, 0)
 	panel(track, UDim2.fromOffset(0, 1), UDim2.new(0, 0, 0, 3), Color3.fromRGB(248, 200, 72), 0)
-	label(gui, "EXP --", 11, { Position = UDim2.new(0, 190, 1, -22), Size = UDim2.fromOffset(80, 14) })
+	label(gui, "EXP --", 11, { Position = UDim2.new(0, 160, 1, -20), Size = UDim2.fromOffset(80, 14) })
 
 	context.events.on("characterReady", function(username: string)
 		name.Text = username

@@ -18,7 +18,8 @@ Tidak memakai karakter, fisika, atau kamera 3D Roblox.
 | Map (data) | `shared/World/MapConfig` |
 | Aturan gerak dan tabrakan | `shared/World/WorldRules` |
 | Paket posisi (7 byte per pemain) | `shared/World/Snapshot` |
-| Sprite dan animasi | `shared/World/Sprites` |
+| Gambar, benda, NPC (data) | `shared/World/Art`, `World/Images`, `World/ImageCodec` |
+| Membuat gambar di client | `client/World/ImageLoader` |
 | Posisi resmi pemain | `server/Services/MovementService` |
 | Gambar tile, pemain, kamera | `client/Controllers/WorldController` |
 | Keypad dan WASD | `client/Controllers/InputController` |

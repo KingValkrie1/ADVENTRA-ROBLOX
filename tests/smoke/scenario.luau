@@ -35,6 +35,10 @@ local DataStores = { GetDataStore = function() error("belum dipublish") end }
 local TextService = { FilterStringAsync = function(_, text) return { GetNonChatStringForBroadcastAsync = function() return text end } end }
 
 local clients = {}
+local written = 0
+local AssetService = { CreateEditableImage = function()
+	return { WritePixelsBuffer = function() written += 1 end }
+end }
 
 local function udim2(x, ox, y, oy) return { X = { Scale = x, Offset = ox }, Y = { Scale = y, Offset = oy } } end
 local UDim2 = { new = udim2, fromScale = function(x, y) return udim2(x, 0, y, 0) end, fromOffset = function(x, y) return udim2(0, x, 0, y) end }
@@ -93,7 +97,7 @@ local function join(userId, name)
 		proxy.Parent = folder
 	end
 	local storage = { Shared = Shared, WaitForChild = function(_, child) return if child == "Remotes" then folder else Shared end }
-	local services = { Players = { LocalPlayer = player }, ReplicatedStorage = storage, RunService = run, UserInputService = input }
+	local services = { Players = { LocalPlayer = player }, ReplicatedStorage = storage, RunService = run, UserInputService = input, AssetService = AssetService }
 	local game = { GetService = function(_, service) return assert(services[service], service) end }
 
 	-- Salinan folder Client untuk tiap pemain tidak perlu: modul dimuat ulang per environment.
@@ -142,6 +146,7 @@ end
 
 local a = join(1, "akun1")
 check(a.gui.CharacterScreen.Enabled ~= false, "layar nama tampil")
+check(written == 5, "lima gambar dibuat di memori")
 register(a, "Aria")
 check(a.gui.CharacterScreen.Enabled == false, "layar nama ditutup")
 check(a.gui.Keypad.Enabled == true, "keypad tampil")
@@ -163,7 +168,7 @@ frames(1)
 a.input.InputEnded:Fire(key, false)
 frames(1)
 local moved = avatar(a, "Aria").Position.X.Offset - startX
-check(moved > 3 * 48 and moved < 5 * 48, "WASD: maju sekitar 4 tile, dapat " .. moved)
+check(moved > 3 * 36 and moved < 5 * 36, "WASD: maju sekitar 4 tile, dapat " .. moved)
 check(math.abs(avatar(b, "Aria").Position.X.Offset - avatar(a, "Aria").Position.X.Offset) <= 4, "pemain lain melihat posisi yang sama")
 
 -- Keypad: tekan di bawah pusat pad lalu lepas.
@@ -175,16 +180,16 @@ pad.InputBegan:Fire(touch)
 frames(0.5)
 a.input.InputEnded:Fire(touch, false)
 frames(1)
-check(avatar(a, "Aria").Position.Y.Offset > beforeY + 48, "keypad bergerak ke bawah")
+check(avatar(a, "Aria").Position.Y.Offset > beforeY + 36, "keypad bergerak ke bawah")
 
 local rest = avatar(a, "Aria").Position.Y.Offset
 frames(1)
 check(avatar(a, "Aria").Position.Y.Offset == rest, "diam setelah dilepas")
 
--- Tahan ke kanan lama: harus berhenti di tembok/pohon, tidak keluar map (40 tile).
+-- Tahan ke kanan lama: harus berhenti di tembok/pohon, tidak keluar map (48 tile).
 a.input.InputBegan:Fire(key, false)
 frames(12)
-check(avatar(a, "Aria").Position.X.Offset < 47 * 48, "tabrakan menahan pemain")
+check(avatar(a, "Aria").Position.X.Offset < 47 * 36, "tabrakan menahan pemain")
 
 Players.PlayerRemoving:Fire(b.player)
 check(avatar(a, "Bima") == nil, "pemain keluar dihapus")

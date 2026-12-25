@@ -1,0 +1,108 @@
+{
+ "cell": 80,
+ "anchor": [
+  40,
+  62
+ ],
+ "directions": [
+  "down",
+  "left",
+  "right",
+  "up"
+ ],
+ "layers": [
+  "cape",
+  "body",
+  "clothing",
+  "armor",
+  "face",
+  "hair",
+  "accessory",
+  "offhand",
+  "weapon",
+  "effect"
+ ],
+ "layerOrder": {
+  "down": [
+   "cape",
+   "body",
+   "clothing",
+   "armor",
+   "face",
+   "hair",
+   "accessory",
+   "offhand",
+   "weapon",
+   "effect"
+  ],
+  "left": [
+   "weapon_behind",
+   "body",
+   "clothing",
+   "armor",
+   "cape",
+   "face",
+   "hair",
+   "accessory",
+   "offhand",
+   "weapon",
+   "effect"
+  ],
+  "up": [
+   "weapon",
+   "offhand",
+   "body",
+   "clothing",
+   "armor",
+   "cape",
+   "hair",
+   "accessory",
+   "effect"
+  ]
+ },
+ "animations": {
+  "idle": {
+   "frames": 4,
+   "fps": 4
+  },
+  "walk": {
+   "frames": 4,
+   "fps": 8
+  },
+  "run": {
+   "frames": 4,
+   "fps": 11
+  },
+  "attack": {
+   "frames": 4,
+   "fps": 10
+  },
+  "skill": {
+   "frames": 4,
+   "fps": 8
+  },
+  "hit": {
+   "frames": 2,
+   "fps": 8
+  },
+  "death": {
+   "frames": 4,
+   "fps": 6
+  }
+ },
+ "sheets": {
+  "move": [
+   "idle",
+   "walk",
+   "run"
+  ],
+  "action": [
+   "attack",
+   "skill"
+  ],
+  "react": [
+   "hit",
+   "death"
+  ]
+ }
+}

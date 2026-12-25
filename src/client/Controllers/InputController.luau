@@ -42,7 +42,7 @@ local function release(key: any)
 	end
 end
 
-local PAD_SIZE = 150
+local PAD_SIZE = 126
 
 -- Posisi tombol panah di dalam kotak 3x3, urut sesuai arah 1-4.
 local ARROWS = {
@@ -73,7 +73,7 @@ local function plate(parent: Instance, position: UDim2, size: UDim2, radius: num
 end
 
 local function arrow(parent: Instance, info: { icon: string, x: number, y: number }): Frame
-	local frame = plate(parent, UDim2.new(info.x / 3, 2, info.y / 3, 2), UDim2.new(1 / 3, -4, 1 / 3, -4), 0.25, 0.2)
+	local frame = plate(parent, UDim2.new(info.x / 3, 2, info.y / 3, 2), UDim2.new(1 / 3, -4, 1 / 3, -4), 0.25, 0.4)
 	Icons.draw(frame, info.icon, 2)
 	return frame
 end
@@ -96,8 +96,8 @@ function InputController.Init(context: any)
 	pad.BackgroundTransparency = 1
 	pad.Parent = gui
 
-	plate(pad, UDim2.fromScale(-0.04, -0.04), UDim2.fromScale(1.08, 1.08), 0.5, 0.8)
-	plate(pad, UDim2.new(1 / 3, 0, 1 / 3, 0), UDim2.fromScale(1 / 3, 1 / 3), 0.2, 0.45)
+	plate(pad, UDim2.fromScale(-0.04, -0.04), UDim2.fromScale(1.08, 1.08), 0.5, 0.88)
+	plate(pad, UDim2.new(1 / 3, 0, 1 / 3, 0), UDim2.fromScale(1 / 3, 1 / 3), 0.2, 0.7)
 	local buttons = {}
 	for direction, info in ARROWS do
 		buttons[direction] = arrow(pad, info)
@@ -105,7 +105,7 @@ function InputController.Init(context: any)
 
 	local function highlight()
 		for direction, button in buttons do
-			button.BackgroundTransparency = if direction == stick then 0 else 0.2
+			button.BackgroundTransparency = if direction == stick then 0 else 0.4
 		end
 	end
 

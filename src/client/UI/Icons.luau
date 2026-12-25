@@ -1,8 +1,25 @@
 --!strict
 -- DATA DIBUAT OLEH tools/ui_art.py. Ikon piksel 24x24 buatan sendiri, disimpan sebagai teks supaya tidak perlu upload gambar.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Sprites = require(ReplicatedStorage.Shared.World.Sprites)
+-- Menggabungkan piksel sewarna yang berurutan supaya jumlah Frame sedikit.
+local function runs(rows: { string }): { { x: number, y: number, length: number, color: string } }
+	local result = {}
+	for y, row in rows do
+		local x = 1
+		while x <= #row do
+			local color = string.sub(row, x, x)
+			local finish = x
+			while string.sub(row, finish + 1, finish + 1) == color do
+				finish += 1
+			end
+			if color ~= "." then
+				table.insert(result, { x = x - 1, y = y - 1, length = finish - x + 1, color = color })
+			end
+			x = finish + 1
+		end
+	end
+	return result
+end
 
 local COLORS: { [string]: { number } } = {
 	["a"] = { 46, 28, 36 },
@@ -470,7 +487,7 @@ function Icons.draw(parent: Instance, name: string, pixel: number, transparency:
 	holder.Position = UDim2.fromScale(0.5, 0.5)
 	holder.Size = UDim2.fromOffset(#DATA[name][1] * pixel, #DATA[name] * pixel)
 	holder.BackgroundTransparency = 1
-	for _, run in Sprites.runs(DATA[name]) do
+	for _, run in runs(DATA[name]) do
 		local color = COLORS[run.color]
 		if color then
 			local part = Instance.new("Frame")

@@ -8,7 +8,6 @@ local Registry = require("../src/server/Services/Character/UsernameRegistry")
 local MapConfig = require("../src/shared/World/MapConfig")
 local WorldRules = require("../src/shared/World/WorldRules")
 local Snapshot = require("../src/shared/World/Snapshot")
-local Sprites = require("../src/shared/World/Sprites")
 
 local passed = 0
 local function check(condition: boolean, label: string)
@@ -99,18 +98,42 @@ check(not pcall(registry.register, 5, "Dewa"), "gagal saat pengesahan")
 profiles.UpdateAsync = original
 check(registry.register(5, "Eka") == "ok" and names.data.dewa == nil, "reservasi lama dilepas")
 
--- Atlas harus punya gambar untuk setiap huruf map (X = bagian Pohon Induk, tanpa gambar).
-local Atlas = require("../src/shared/World/Atlas")
-for _, row in MapConfig.rows do
-	for x = 1, #row do
-		local kind = string.sub(row, x, x)
-		check(kind == "X" or Atlas[kind] ~= nil, "gambar tile " .. kind)
+-- Semua nama gambar yang dipakai harus ada, dan data gambarnya bisa dibongkar utuh.
+local Art = require("../src/shared/World/Art")
+local ImageCodec = require("../src/shared/World/ImageCodec")
+for _, item in Art.objects do
+	check(Art.sprites[item.name] ~= nil, "gambar benda " .. item.name)
+end
+for _, npc in Art.npcs do
+	check(Art.sprites[`npc_{npc.id}1`] ~= nil and Art.sprites[`npc_{npc.id}2`] ~= nil, "gambar NPC " .. npc.id)
+	check(WorldRules.blocked(MapConfig, npc.x, npc.y - 0.1), "NPC tidak bisa ditembus " .. npc.id)
+end
+for _, class in Art.classes do
+	for direction = 1, 4 do
+		for _, frame in { "idle", "idle2", "walk1", "walk2", "walk3", "walk4" } do
+			check(Art.sprites[`{class}{direction}{frame}`] ~= nil, "gambar karakter " .. class)
+		end
 	end
 end
-for direction = 1, 4 do
-	for _, frame in { "idle", "stepA", "stepB" } do
-		check(Atlas[`hero{direction}{frame}`] ~= nil, "gambar karakter")
+local images = {
+	require("../src/shared/World/Images/atlas"),
+	require("../src/shared/World/Images/ground1"),
+	require("../src/shared/World/Images/ground2"),
+	require("../src/shared/World/Images/ground3"),
+	require("../src/shared/World/Images/ground4"),
+}
+for number, packed in images do
+	local started = os.clock()
+	local indices = ImageCodec.indices(packed)
+	local sum = 0
+	for index = 0, buffer.len(indices) - 1 do
+		sum += buffer.readu8(indices, index)
 	end
+	check(sum == packed.checksum, "isi gambar cocok dengan aslinya " .. number)
+	local pixels = ImageCodec.pixels(packed)
+	check(buffer.len(pixels) == packed.width * packed.height * 4, "ukuran piksel " .. number)
+	check(packed.width <= 1024 and packed.height <= 1024, "batas EditableImage " .. number)
+	print(`gambar {number} dibongkar dalam {string.format("%.2f", os.clock() - started)} detik`)
 end
 
 -- Dunia 2D
@@ -154,19 +177,5 @@ check(WorldRules.directionFromOffset(1, 1, 14) == 0 and WorldRules.directionFrom
 
 local decoded = Snapshot.decode(Snapshot.encode({ { id = 7, x = 12.5, y = 3.25, direction = 4, moving = true } }))
 check(#decoded == 1 and decoded[1].id == 7 and decoded[1].x == 12.5 and decoded[1].y == 3.25 and decoded[1].direction == 4 and decoded[1].moving, "snapshot bolak-balik")
-
-for direction = 1, 4 do
-	for _, frame in { "idle", "stepA", "stepB" } do
-		local rows = Sprites.rows(direction, frame)
-		check(#rows == Sprites.HEIGHT, `tinggi sprite {direction} {frame}`)
-		for _, row in rows do
-			check(#row == Sprites.WIDTH, `lebar sprite {direction} {frame}: {row}`)
-		end
-		for _, run in Sprites.runs(rows) do
-			check((Sprites.COLORS :: any)[run.color] ~= nil, "warna dikenal " .. run.color)
-		end
-	end
-end
-check(Sprites.pose(true, 0) == "stepA" and Sprites.pose(true, 0.26) == "stepB" and Sprites.pose(false, 0) == "idle", "animasi")
 
 print(`{passed} tes lulus`)
